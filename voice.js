@@ -41,8 +41,8 @@ function leveler(ac, track) {
   }, 50);
   // 소리 처리가 멈추면(전화, 시리 등) 마이크 소리를 그대로 보내 말이 끊기지 않게 한다
   const pick = () => { const x = ac.state === 'running' ? dst.stream.getAudioTracks()[0] : track; if (sent !== x) { sent = x; peers.forEach(feed); } if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); };
-  ac.onstatechange = pick; pick();
-  return () => { clearInterval(t); ac.onstatechange = null; ac.close().catch(() => {}); };
+  ac.onstatechange = pick; addEventListener('pointerup', pick); pick(); // 누르기 전에는 소리 처리를 막는 브라우저가 있어 누를 때 다시 해 본다
+  return () => { clearInterval(t); ac.onstatechange = null; removeEventListener('pointerup', pick); ac.close().catch(() => {}); };
 }
 async function listen() { // 마이크 허락을 못 받으면 까닭(error.name)을 던진다
   if (mic || starting) return; starting = true; let t; const C = window.AudioContext || window.webkitAudioContext, ac = C && new C(); // 누른 순간에 만들어야 사파리가 돌려 준다

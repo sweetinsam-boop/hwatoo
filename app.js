@@ -236,6 +236,7 @@ function ask() {
   if (sent) return waitHint(); // 답을 기다리는 동안 듣지 않는 버튼을 보이지 않는다
   if (moveNow(v)) return;
   if (v.reset != null) return resetWait(v);
+  if (swap()) return;
   if (asking && v.over) asking = 0; // 파산 화면에서 거절되면 그 화면으로 돌아간다
   if (asking) { const same = asking === v.game; asking = 0; if (same) return open([el('p', '', (v.p.length > 2 ? '이어서 치자는 사람이 있어요.' : opp + ' 님이 이어서 치자고 했어요.')), row(button('닫기', 'red', close))], true, false); }
   if (v.phase === 'pick' && my) {
@@ -469,6 +470,32 @@ function presence(who, ping, subs) {
   }, 3000);
 }
 
+/* ---------- 새 버전으로 저절로 바꾸기 ---------- */
+// 1분마다 배포된 첫 화면의 ?v=를 보고, 더 새것이면 판과 판 사이에 다시 연다. 방과 판은 폰에 저장돼 있어 그대로 이어진다
+const verOf = t => +(/app\.js\?v=(\d+)/.exec(t) || [])[1] || 0, VER = verOf([...document.scripts].map(s => s.src).join()); let newer = 0;
+async function look() {
+  if (document.hidden) return;
+  try { const r = await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) newer = Math.max(newer, verOf(await r.text())); } catch { /* 연결이 없으면 다음에 */ }
+  if (!running) swap();
+}
+function swap() {
+  if (newer <= VER || sessionStorage.tried === String(newer)) return false; // 같은 버전으로는 한 번만 바꿔 본다
+  const v = V, between = v && net && !sent && v.reset == null && (v.phase === 'end' ? v.ready[v.me] : !dlg.open && v.p.every(P => (P.hand.length ?? P.hand) === E.SEATS[v.p.length].hand));
+  if (v ? !between : net || document.activeElement.matches('input')) return false;
+  sessionStorage.tried = newer; if (v) sessionStorage.resume = JSON.stringify({ id: location.hash.slice(1), voice: Voice.on, muted: Voice.muted, deaf: Voice.deaf });
+  location.replace(location.pathname + '?v=' + newer + location.hash); return true; // 주소를 다르게 해야 남아 있던 옛 첫 화면이 안 나온다
+}
+setInterval(look, 60000); document.addEventListener('visibilitychange', look);
+// 바뀐 뒤 치던 자리로 바로 돌아간다. 마이크는 브라우저가 허락하면 다시 켜고, 아니면 눌러 달라고 한다
+function resume(id) {
+  let r; try { r = JSON.parse(sessionStorage.resume); } catch { /* 저절로 바뀐 것이 아님 */ } delete sessionStorage.resume; if (!r || r.id !== id) return false;
+  const room = store.get('room:' + id), g = store.get('guest:' + id); if (!room && !g) return false;
+  addEventListener('pointerup', () => S.unlock()); if (room) waiting(room); else { startMsg('새 버전으로 바꾸고 이어서 들어가는 중이에요.'); guest(id, g); }
+  const t = setInterval(async () => { if (!V || running) return; clearInterval(t); toast('새 버전으로 바뀌었어요.'); if (!r.voice) return;
+    try { await Voice.start(); if (r.muted) Voice.mute(true); if (r.deaf) Voice.hush(true); } catch { toast('새 버전으로 바뀌었어요. 마이크 단추를 다시 눌러 주세요.'); } }, 300);
+  return true;
+}
+
 /* ---------- 첫 화면 ---------- */
 const body = $('#startBody'), myName = () => (store.get('name') || '');
 $('.fan').append(...[0, 8, 28, 40, 44].map((c, i) => { const m = Object.assign(new Image(), { src: src(c), alt: '' }); m.style.setProperty('--i', i); return m; }));
@@ -556,6 +583,7 @@ function rules() {
   open([d, row(button('닫기', 'red', close))], false, false);
 }
 measure();
-const id = location.hash.slice(1); if (/^[a-z2-9]{16}$/.test(id)) join(id); else home();
+if (/^\?v=\d+$/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); // 초대 링크에 남지 않게
+const id = location.hash.slice(1); if (!/^[a-z2-9]{16}$/.test(id)) home(); else if (!resume(id)) join(id);
 addEventListener('hashchange', () => location.reload());
 })();

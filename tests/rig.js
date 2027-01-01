@@ -4,7 +4,7 @@ const real = process.argv.includes('real'), shots = process.argv.slice(2).find(a
 const TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 module.exports = async (opt = {}) => {
-  const web = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split(/[?#]/)[0])); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[f.split('.').pop()] || 'text/plain' }); r.end(b); }); });
+  const web = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split(/[?#]/)[0])); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[f.split('.').pop()] || 'text/plain' }); r.end(!e && f.endsWith('.html') ? module.exports.html(String(b)) : b); }); });
   await new Promise(r => web.listen(0, r)); const url = `http://localhost:${web.address().port}/`;
   let brokers = null, wss, kick = () => {};
   if (!real) {
@@ -25,4 +25,5 @@ module.exports = async (opt = {}) => {
   const shot = async (p, n) => { if (shots) await p.screenshot({ path: path.join(shots, n + '.png') }); };
   return { open, shot, errs, heard, kick: () => kick(), url, real };
 };
+module.exports.html = x => x; // 첫 화면을 바꿔 내보내 새 배포를 흉내 낸다
 module.exports.wait = wait; module.exports.shots = shots;
