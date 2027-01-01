@@ -210,7 +210,7 @@ function afterPlay(st) { // pend: {c: 낸 패, take: 먹기로 한 바닥패, bo
 function endTurn(st) {
   const p = st.turn, P = st.p[p];
   st.pend = null; st.left = st.floor.includes(st.played) ? st.played : null; st.played = null; // left: 방금 짝 없이 버린 패
-  if (!st.floor.length) { say(st, { e: 'say', p, t: '싹쓸이' }); bonus(st, p, '싹쓸이'); }
+  if (!st.floor.length && !last(P)) { say(st, { e: 'say', p, t: '싹쓸이' }); bonus(st, p, '싹쓸이'); } // 마지막 패로 바닥이 비는 것은 당연한 일이라 싹쓸이가 아니다
   // 국진을 막 먹었거나, 넘기면 날 수 있을 때는 쌍피로 넘길지 먼저 묻는다
   const now = score(P).total, up = s => s >= seat(st).win && s > P.goAt;
   if (canMove(P) && (!P.kukAsked || (!up(now) && up(tally(P.cap, true).total)))) { P.kukAsked = true; st.phase = 'kuk'; return; }
