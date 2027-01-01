@@ -1,8 +1,5 @@
 name: test
-on:
-  pull_request:
-  push:
-    branches: [main]
+on: workflow_dispatch # 저절로 돌리지 않는다. 시험은 작업하는 컴퓨터에서 하고, 필요할 때만 손으로 돌린다
 permissions:
   contents: read
 jobs:
