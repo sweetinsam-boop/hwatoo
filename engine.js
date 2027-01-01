@@ -147,6 +147,12 @@ function capture(st, p, cards) {
   for (const c of cards) { drop(st.floor, c); st.p[p].cap.push(c); }
   say(st, { e: 'cap', p, cards });
 }
+// 쪽, 따닥, 싹쓸이로 피 걷기. 못 걷으면 까닭을 화면에 알린다
+function bonus(st, p, why) {
+  const end = last(st.p[p]), n = st.ev.length;
+  if (!end) steal(st, p, 1, why);
+  if (st.ev.length === n) say(st, { e: 'dry', p, why, end });
+}
 const last = P => !P.hand.length && !P.bomb;
 const same = (st, c) => st.floor.filter(x => x !== c && mon(x) === mon(c));
 // 두 장이 같은 값이면 고를 필요가 없다
@@ -168,11 +174,11 @@ function afterPlay(st) { // pend: {c: 낸 패, take: 먹기로 한 바닥패, bo
   const c = q.c, hit = c !== null && mon(d) === mon(c) && !q.done;
   if (hit) {
     const all = [c, d, ...same(st, c).filter(x => x !== d)];
-    if (all.length === 2) { say(st, { e: 'say', p, t: '쪽' }); capture(st, p, all); if (!last(P)) steal(st, p, 1, '쪽'); }
+    if (all.length === 2) { say(st, { e: 'say', p, t: '쪽' }); capture(st, p, all); bonus(st, p, '쪽'); }
     else if (all.length === 3) {
       st.ppeokBy[mon(c)] = p; P.ppeok++; say(st, { e: 'say', p, t: '뻑' });
       if (P.ppeok === 3) return sudden(st, p, '세 번 뻑');
-    } else { say(st, { e: 'say', p, t: '따닥' }); capture(st, p, all); if (!last(P)) steal(st, p, 1, '따닥'); }
+    } else { say(st, { e: 'say', p, t: '따닥' }); capture(st, p, all); bonus(st, p, '따닥'); }
     return endTurn(st);
   }
   if (q.take !== undefined) capture(st, p, [c, q.take]); // 1월 광은 번호가 0이라 참거짓으로 보면 안 된다
@@ -185,7 +191,7 @@ function afterPlay(st) { // pend: {c: 낸 패, take: 먹기로 한 바닥패, bo
 function endTurn(st) {
   const p = st.turn, P = st.p[p];
   st.pend = null;
-  if (!st.floor.length) { say(st, { e: 'say', p, t: '싹쓸이' }); if (!last(P)) steal(st, p, 1, '싹쓸이'); }
+  if (!st.floor.length) { say(st, { e: 'say', p, t: '싹쓸이' }); bonus(st, p, '싹쓸이'); }
   // 국진을 막 먹었거나, 넘기면 날 수 있을 때는 쌍피로 넘길지 먼저 묻는다
   const now = score(P).total, up = s => s >= seat(st).win && s > P.goAt;
   if (canMove(P) && (!P.kukAsked || (!up(now) && up(tally(P.cap, true).total)))) { P.kukAsked = true; st.phase = 'kuk'; return; }

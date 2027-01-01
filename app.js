@@ -179,7 +179,13 @@ async function showEvent(v, e) {
     board.classList.remove('jolt'); void board.offsetWidth; board.classList.add('jolt'); return shout('폭탄!');
   }
   if (e.e === 'cap') { await sleep(140); redo(v, e); layout(v); S.play('take', e.cards.length); return sleep(330); }
-  if (e.e === 'steal') { redo(v, e); layout(v); S.play('steal'); return sleep(300); }
+  if (e.e === 'steal') { // 누구 피를 걷어 가는지 크게 보여 준다
+    const from = rect(e.card), q = e.q ?? 1 - e.p; cards[e.card].classList.add('hid'); S.play('steal');
+    await bigShow(e.card, from); caption(`${q === v.me ? '내' : nm(q) + ' 님'} 피를 ${mine ? '내가' : nm(e.p) + ' 님이'} 가져감`, e.why); await sleep(750);
+    redo(v, e); layout(v, true); cards[e.card].classList.add('hid'); await anim(fly, [{ transform: tf(BIG()) }, { transform: tf(rect(e.card)) }], { duration: 240, easing: 'ease-in' });
+    cards[e.card].classList.remove('hid'); bigHide(); S.play('take', 1); return sleep(120);
+  }
+  if (e.e === 'dry') { const h = $('#hint'); h.textContent = e.why + ': ' + (e.end ? '마지막 패라 피를 걷지 않아요' : '걷어 올 피가 없어요'); await sleep(1300); h.textContent = ''; return; }
   if (e.e === 'kuk') { redo(v, e); layout(v); S.play('take', 2); return shout('국진은 쌍피!'); }
   if (e.e === 'say') { S.play(e.t === '뻑' ? 'bad' : 'good'); return shout(e.t + '!'); }
   if (e.e === 'reveal') {
@@ -222,7 +228,7 @@ dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('close', () => { if (!locked) { locked = true; if (!running) ask(); } });
 const row = (...b) => { const r = el('div', 'row'); r.append(...b); return r; };
 const noGlow = () => cards.forEach(b => b.classList.remove('can')); // 금테는 ask()가 내 차례에만 다시 두른다
-function send(a) { if (sent) return; sent = a; noGlow(); close(); T.act(a); setTimeout(() => { if (sent === a) waitHint(); }, 1200); }
+function send(a) { if (sent) return; sent = a; noGlow(); close(); T.act(a); setTimeout(() => { if (sent === a && !running) waitHint(); }, 1200); }
 const waitHint = () => { $('#hint').textContent = '보냈어요. 방 만든 폰의 답을 기다리는 중'; };
 const refused = () => { sent = null; if (!running) { close(); ask(); } }; // 판정하는 쪽이 받지 않으면 다시 묻는다
 // 판돈까지 새로 시작: 상대가 동의해야 한다
