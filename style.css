@@ -46,7 +46,7 @@ button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid #
 #cap.on{opacity:1}#cap small{display:block;font-weight:500;font-size:14px;color:#ffe28a}
 #shout{position:fixed;left:0;right:0;text-align:center;font:400 110px/1 Brush,var(--body);color:var(--hanji);z-index:220;pointer-events:none;opacity:0;white-space:nowrap;
   text-shadow:0 0 2px var(--hong),0 4px 0 var(--hong),4px 0 0 var(--hong),-4px 0 0 var(--hong),0 -4px 0 var(--hong),0 10px 24px #000c}
-#away{position:fixed;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--hanji);padding:6px 14px;border-radius:8px;font-size:14px;z-index:230;max-width:90%;text-align:center}
+#away{position:fixed;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--hanji);padding:6px 14px;border-radius:8px;font-size:14px;z-index:230;max-width:90%;width:max-content;text-align:center;word-break:keep-all}#away button{display:block;margin:6px auto 4px;min-height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--band);color:var(--ink);font-weight:700}
 #start{position:fixed;inset:0;z-index:300;background:inherit;background-color:var(--wool);overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:24px 20px;text-align:center}
 #start[hidden]{display:none}
 #start::before,#start::after{content:"";position:fixed;left:0;right:0;height:22px;border:solid var(--band);border-width:5px 0;pointer-events:none}#start::before{top:16px}#start::after{bottom:16px}
