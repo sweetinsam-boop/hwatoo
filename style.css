@@ -20,6 +20,10 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #barMe .nm{max-width:12em}#barMe.on .nm::after{content:" (내 차례)"}
 .tags{display:flex;gap:4px}.tags span{background:var(--band);color:var(--ink);font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap}
 #menuBtn{background:none;border:1px solid #f4ead366;border-radius:6px;min-height:32px;padding:0 10px;font-size:13px}
+/* 음성채팅: 꺼짐은 흐리게, 켜지면 금색, 상대가 켜고 기다리면 깜빡임 */
+#voiceBtn{background:none;border:1px solid #f4ead366;border-radius:6px;width:38px;min-height:32px;padding:0;display:grid;place-items:center}#voiceBtn[hidden]{display:none}
+#voiceBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#voiceBtn.on{background:var(--band);color:var(--ink)}#voiceBtn.on .off{display:none}#voiceBtn.call{animation:call 1s infinite alternate}
+@keyframes call{to{background:var(--band);color:var(--ink)}}
 #board{flex:1;position:relative;min-height:0}
 #board.jolt{animation:jolt .18s}
 @keyframes jolt{25%{transform:translate(2px,5px)}60%{transform:translate(-2px,-2px)}}
@@ -49,6 +53,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #shout{position:fixed;left:0;right:0;text-align:center;font:400 110px/1 Brush,var(--body);color:var(--hanji);z-index:220;pointer-events:none;opacity:0;white-space:nowrap;
   text-shadow:0 0 2px var(--hong),0 4px 0 var(--hong),4px 0 0 var(--hong),-4px 0 0 var(--hong),0 -4px 0 var(--hong),0 10px 24px #000c}
 #away{position:fixed;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--hanji);padding:6px 14px;border-radius:8px;font-size:14px;z-index:230;max-width:90%;width:max-content;text-align:center;word-break:keep-all}#away button{display:block;margin:6px auto 4px;min-height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--band);color:var(--ink);font-weight:700}
+.toast{position:fixed;left:50%;translate:-50%;top:calc(env(safe-area-inset-top) + 48px);width:max-content;max-width:88%;background:var(--ink);color:var(--hanji);padding:10px 16px;border-radius:8px;font-size:14px;text-align:center;word-break:keep-all;z-index:240;pointer-events:none}
 #start{position:fixed;inset:0;z-index:300;background:inherit;background-color:var(--wool);overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:46px 20px;text-align:center}
 #start[hidden]{display:none}
 #start::before,#start::after{content:"";position:fixed;left:0;right:0;height:22px;border:solid var(--band);border-width:5px 0;pointer-events:none}#start::before{top:16px}#start::after{bottom:16px}

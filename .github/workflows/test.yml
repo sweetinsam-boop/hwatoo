@@ -21,6 +21,7 @@ jobs:
       - run: node tests/test_bot.js
       - run: node tests/test_debt.js
       - run: node tests/test_kuk.js
+      - run: node tests/test_voice.js
       - run: node tests/test_gold.js
       - run: node tests/test_go.js
       # 공개 중계 서버가 잠깐 멈춘 것은 코드 문제가 아니므로 결과만 남긴다
