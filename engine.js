@@ -11,7 +11,7 @@ const ROW = [
 const CARD = ROW.flatMap((r, m) => r.map((t, i) => ({
   id: m * 4 + i, m: m + 1, k: t === '쌍' ? '피' : t[0], n: t === '쌍' ? 2 : 1, s: t === '쌍' ? '' : t.slice(1),
 })));
-const KUKJIN = 32; // 9월 열끗: 열끗이나 쌍피 중 유리한 쪽으로 센다
+const KUKJIN = 32; // 9월 열끗: 처음에는 열끗이고, 주인이 쌍피로 넘기면(P.kuk) 그 뒤로 쌍피다
 const mon = c => CARD[c].m;
 // 사람 수에 따라: 손패, 바닥, 날 수 있는 점수, 피박 기준, 총통과 세 번 뻑 점수
 const SEATS = { 2: { hand: 10, floor: 8, win: 7, pibak: 7, sudden: 10 }, 3: { hand: 7, floor: 6, win: 3, pibak: 5, sudden: 3 } };
@@ -37,41 +37,32 @@ function tally(cap, kukjinAsPi) {
   add('피 ' + pi + '장', pi - 9);
   return { total: parts.reduce((a, p) => a + p[1], 0), parts, pi, gwang: n, yeol: g.열.length };
 }
-function score(cap) {
-  const a = tally(cap, false);
-  if (!cap.includes(KUKJIN)) return a;
-  const b = tally(cap, true);
-  return b.total > a.total ? b : a;
-}
-// 이긴 사람의 최종 점수. 국진은 이긴 쪽에 가장 유리하게, 피박 판정에서는 진 쪽에 유리하게 센다.
+const score = P => tally(P.cap, P.kuk);
+const canMove = P => P.cap.includes(KUKJIN) && !P.kuk;
+// 이긴 사람의 최종 점수
 // mult는 모두에게 곱하는 것, each는 진 사람마다 따로 곱하는 것(박). points는 받을 점수의 합
 function settle(st, w) {
   const W = st.p[w], three = st.p.length > 2;
-  const one = t => {
-    const mult = [], lines = t.parts.slice();
-    if (W.go) lines.push([W.go + '고', W.go]);
-    if (W.go >= 3) mult.push([W.go + '고', 2 ** (W.go - 2)]);
-    if (W.shake) mult.push(['흔들기·폭탄 ' + W.shake + '번', 2 ** W.shake]);
-    if (t.yeol >= 7) mult.push(['멍따', 2]);
-    if (st.carry > 1) mult.push(['지난 판 나가리', st.carry]);
-    const base = t.total + W.go, all = mult.reduce((a, m) => a * m[1], base);
-    const each = others(st, w).map(p => {
-      const L = st.p[p], lp = tally(L.cap, true), own = [];
-      if (t.pi >= 10 && lp.pi <= seat(st).pibak) own.push(['피박', 2]);
-      if (t.gwang >= 3 && !lp.gwang) own.push(['광박', 2]);
-      if (!three && L.go) own.push(['고박', 2]);
-      return { p, mult: own, points: own.reduce((a, m) => a * m[1], all) };
-    });
-    const points = each.reduce((a, e) => a + e.points, 0);
-    // 셋이 칠 때의 고박: 고를 부르고 진 사람(여럿이면 마지막에 부른 사람)이 다른 사람 몫까지 낸다
-    const payer = three ? (st.goer || []).filter(p => p !== w).pop() : undefined;
-    if (payer !== undefined) for (const e of each) { e.points = e.p === payer ? points : 0; if (e.p === payer) e.gobak = true; }
-    return { base, lines, mult, each, points };
-  };
-  const a = one(tally(W.cap, false));
-  if (!W.cap.includes(KUKJIN)) return a;
-  const b = one(tally(W.cap, true));
-  return b.points > a.points ? b : a;
+  const t = score(W);
+  const mult = [], lines = t.parts.slice();
+  if (W.go) lines.push([W.go + '고', W.go]);
+  if (W.go >= 3) mult.push([W.go + '고', 2 ** (W.go - 2)]);
+  if (W.shake) mult.push(['흔들기·폭탄 ' + W.shake + '번', 2 ** W.shake]);
+  if (t.yeol >= 7) mult.push(['멍따', 2]);
+  if (st.carry > 1) mult.push(['지난 판 나가리', st.carry]);
+  const base = t.total + W.go, all = mult.reduce((a, m) => a * m[1], base);
+  const each = others(st, w).map(p => {
+    const L = st.p[p], lp = score(L), own = [];
+    if (t.pi >= 10 && lp.pi <= seat(st).pibak) own.push(['피박', 2]);
+    if (t.gwang >= 3 && !lp.gwang) own.push(['광박', 2]);
+    if (!three && L.go) own.push(['고박', 2]);
+    return { p, mult: own, points: own.reduce((a, m) => a * m[1], all) };
+  });
+  const points = each.reduce((a, e) => a + e.points, 0);
+  // 셋이 칠 때의 고박: 고를 부르고 진 사람(여럿이면 마지막에 부른 사람)이 다른 사람 몫까지 낸다
+  const payer = three ? (st.goer || []).filter(p => p !== w).pop() : undefined;
+  if (payer !== undefined) for (const e of each) { e.points = e.p === payer ? points : 0; if (e.p === payer) e.gobak = true; }
+  return { base, lines, mult, each, points };
 }
 
 function rnd(n) { // 치우침 없는 0..n-1
@@ -128,9 +119,9 @@ function draw(st) {
 }
 function steal(st, p, n, why) { // 다른 사람마다 n장씩
   for (const q of others(st, p)) for (let k = 0; k < n; k++) {
-    const from = st.p[q].cap, pis = from.filter(c => CARD[c].k === '피').sort((a, b) => CARD[a].n - CARD[b].n);
+    const from = st.p[q].cap, pis = from.filter(c => CARD[c].k === '피' || (c === KUKJIN && st.p[q].kuk)).sort((a, b) => (a === KUKJIN ? 2 : CARD[a].n) - (b === KUKJIN ? 2 : CARD[b].n));
     if (!pis.length) break;
-    drop(from, pis[0]); st.p[p].cap.push(pis[0]); say(st, { e: 'steal', p, q, card: pis[0], why });
+    drop(from, pis[0]); st.p[p].cap.push(pis[0]); if (pis[0] === KUKJIN) { st.p[q].kuk = false; st.p[p].kuk = true; } say(st, { e: 'steal', p, q, card: pis[0], why });
   }
 }
 function capture(st, p, cards) {
@@ -176,7 +167,13 @@ function endTurn(st) {
   const p = st.turn, P = st.p[p];
   st.pend = null;
   if (!st.floor.length) { say(st, { e: 'say', p, t: '싹쓸이' }); if (!last(P)) steal(st, p, 1, '싹쓸이'); }
-  const s = score(P.cap).total;
+  // 국진을 막 먹었거나, 넘기면 날 수 있을 때는 쌍피로 넘길지 먼저 묻는다
+  const now = score(P).total, up = s => s >= seat(st).win && s > P.goAt;
+  if (canMove(P) && (!P.kukAsked || (!up(now) && up(tally(P.cap, true).total)))) { P.kukAsked = true; st.phase = 'kuk'; return; }
+  judge(st);
+}
+function judge(st) {
+  const p = st.turn, P = st.p[p], s = score(P).total;
   if (s >= seat(st).win && s > P.goAt) {
     if (last(P)) return finish(st, p, settle(st, p));
     st.phase = 'gostop'; return;
@@ -219,8 +216,16 @@ function act(st, p, a) {
     if (st.phase !== 'end' || st.ready[p]) return false;
     st.ready[p] = true; st.v++; return true;
   }
-  if (p !== st.turn) return false;
   const P = st.p[p];
+  if (a.t === 'kuk') { // 국진을 쌍피로 넘기기(되돌릴 수 없음). 내 차례가 아니어도 된다
+    const asked = st.phase === 'kuk' && p === st.turn;
+    if (st.phase === 'end' || (a.pi ? !canMove(P) : !asked)) return false;
+    if (a.pi && st.phase === 'gostop' && p === st.turn) { const s = tally(P.cap, true).total; if (s < seat(st).win || s <= P.goAt) return false; } // 넘겨서 난 것이 없어지면 안 된다
+    if (a.pi) { P.kuk = true; say(st, { e: 'kuk', p }); }
+    if (asked) judge(st);
+    st.v++; return true;
+  }
+  if (p !== st.turn) return false;
   if (a.t === 'play' && st.phase === 'play') {
     const c = a.card;
     if (!P.hand.includes(c)) return false;
@@ -249,7 +254,7 @@ function act(st, p, a) {
     if (st.pend.flip !== undefined) { capture(st, p, [st.pend.flip, a.card]); endTurn(st); }
     else { st.pend.take = a.card; afterPlay(st); }
   } else if (a.t === 'go' && st.phase === 'gostop') {
-    P.go++; (st.goer ||= []).push(p); P.goAt = score(P.cap).total; say(st, { e: 'go', p, n: P.go }); pass(st);
+    P.go++; (st.goer ||= []).push(p); P.goAt = score(P).total; say(st, { e: 'go', p, n: P.go }); pass(st);
   } else if (a.t === 'stop' && st.phase === 'gostop') {
     say(st, { e: 'stop', p }); finish(st, p, settle(st, p));
   } else return false;
@@ -264,7 +269,8 @@ function view(st, p) {
 function bot(vw) {
   const me = vw.p[vw.me], val = c => ({ 광: 5, 열: 3, 띠: 3, 피: CARD[c].n * 1.5 })[CARD[c].k];
   if (vw.phase === 'end') return { t: 'next' };
-  if (vw.phase === 'gostop') return { t: others(vw, vw.me).every(i => vw.p[i].hand > seat(vw).hand * .4 && score(vw.p[i].cap).total < seat(vw).win / 2) ? 'go' : 'stop' };
+  if (vw.phase === 'gostop') return { t: others(vw, vw.me).every(i => vw.p[i].hand > seat(vw).hand * .4 && score(vw.p[i]).total < seat(vw).win / 2) ? 'go' : 'stop' };
+  if (vw.phase === 'kuk') { const y = tally(me.cap, false), pi = tally(me.cap, true); return { t: 'kuk', pi: pi.total > y.total || (pi.total === y.total && y.yeol < 4) }; }
   if (vw.phase === 'pick') return { t: 'pick', card: vw.pend.from.slice().sort((a, b) => val(b) - val(a))[0] };
   let best = null;
   for (const c of me.hand) {
@@ -274,6 +280,6 @@ function bot(vw) {
   }
   return best ? best.a : { t: 'pass' };
 }
-const api = { RULE, MAX, SEATS, CARD, KUKJIN, mon, tally, score, settle, deal, act, view, special, bot };
+const api = { RULE, MAX, SEATS, CARD, KUKJIN, mon, tally, score, canMove, settle, deal, act, view, special, bot };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

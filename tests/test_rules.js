@@ -6,12 +6,21 @@ const said = st => st.ev.filter(e => e.e === 'say').map(e => e.t);
 const id = (m, i) => (m - 1) * 4 + i;
 
 // 점수
-const sc = a => E.score(a).total;
+const sc = (cap, kuk) => E.score({ cap, kuk }).total;
 A.equal(sc([0, 8, 28]), 3); A.equal(sc([0, 8, 44]), 2); A.equal(sc([0, 8, 28, 40]), 4); A.equal(sc([0, 8, 28, 40, 44]), 15);
 A.equal(sc([4, 12, 29]), 5); A.equal(sc([1, 5, 9]), 3); A.equal(sc([21, 33, 37]), 3); A.equal(sc([13, 17, 25]), 3);
 A.equal(sc([1, 5, 13, 17, 46]), 1, '비띠는 족보 없이 장수만');
 A.equal(sc([2, 3, 6, 7, 10, 11, 41, 47]), 1, '쌍피 두 장 포함 피 10');
-A.equal(sc([2, 3, 6, 7, 10, 11, 41, 32]), 1, '국진은 쌍피로');
+A.deepEqual([false, true].map(k => sc([2, 3, 6, 7, 10, 11, 41, 32], k)), [0, 1], '국진은 넘겨야 쌍피');
+{ // 국진을 먹으면 묻고, 두었다가 나중에(남의 차례에도) 넘길 수 있고, 되돌릴 수 없으며, 쌍피로서 뺏긴다
+  const mk = (cap = []) => blank({ p: [{ hand: [34, 20], cap }, { hand: [9, 10] }], floor: [32, 30], deck: [45, 15] });
+  let s = mk(); E.act(s, 0, { t: 'play', card: 34 }); A.equal(s.phase, 'kuk'); A(!E.act(s, 1, { t: 'kuk', pi: true }) && !E.act(s, 0, { t: 'play', card: 20 }));
+  A(E.act(s, 0, { t: 'kuk' }) && s.turn === 1 && s.phase === 'play' && !s.p[0].kuk); A(E.act(s, 0, { t: 'kuk', pi: true }) && s.p[0].kuk && s.turn === 1 && !E.act(s, 0, { t: 'kuk', pi: true }) && !E.act(s, 0, { t: 'kuk' }));
+  s.p[0].cap = [32]; s.p[1].hand = [0, 1, 2, 9]; s.floor = [3, 30]; A(E.act(s, 1, { t: 'play', card: 0, how: 'bomb' })); A(s.p[1].cap.includes(32) && s.p[1].kuk && !s.p[0].kuk, '쌍피로 뺏김');
+  const pi = [2, 3, 6, 7, 10, 11, 14, 15, 18, 19, 22, 23, 26]; // 피 13에 34와 국진이 쌍피면 7점
+  s = mk(pi); E.act(s, 0, { t: 'play', card: 34 }); A(E.act(s, 0, { t: 'kuk', pi: true })); A.equal(s.phase, 'gostop');
+  s = mk(pi); E.act(s, 0, { t: 'play', card: 34 }); A(E.act(s, 0, { t: 'kuk' })); A.equal(s.turn, 1);
+}
 
 // 쪽
 let s = blank({ p: [{ hand: [2, 20] }, { hand: [9, 10], cap: [6, 47] }], floor: [30], deck: [14, 3] });
@@ -87,6 +96,8 @@ for (const [n, debt] of [[2], [3], [2, true], [3, true]]) {
       // 봇의 수에 무작위를 섞어 드문 상황도 지나가게 한다
       if (a.t === 'play' && Math.random() < .5) { a.card = v.p[p].hand[Math.random() * v.p[p].hand.length | 0]; a.how = Math.random() < .5 ? E.special(v.p[p].hand, v.floor, a.card) : null; }
       if (a.t === 'stop' && Math.random() < .5) a.t = 'go';
+      if (a.t === 'kuk' && Math.random() < .5) a.pi = !a.pi;
+      const mover = Math.random() * n | 0; if (Math.random() < .05 && mover !== p) E.act(st, mover, { t: 'kuk', pi: true });
       const from = st.ev.length, before = st.floor.slice();
       A(E.act(st, p, a), JSON.stringify(a));
       if (st.phase !== 'pick') { // 낸 패와 뒤집은 패: 같은 월이 바닥에 있었으면 뻑이 아닌 한 먹어야 한다
@@ -109,7 +120,7 @@ for (const [n, debt] of [[2], [3], [2, true], [3, true]]) {
     // 마지막까지 간 나가리는 더미와 손패가 모두 비어야 한다
     if (st.res.w < 0 && !st.ev.some(e => e.t === '총통')) A(st.p.every(P => !P.hand.length && !P.bomb) && !st.deck.length || st.ev.length === 2);
   }
-  for (const t of ['쪽', '뻑', '자뻑', '따닥', '싹쓸이', '흔들기', 'bomb', '총통', 'go', 'stop']) A(debt || seen[t], n + '명: ' + t + ' 상황이 한 번도 안 나옴');
+  for (const t of ['쪽', '뻑', '자뻑', '따닥', '싹쓸이', '흔들기', 'bomb', '총통', 'go', 'stop', 'kuk']) A(debt || seen[t], n + '명: ' + t + ' 상황이 한 번도 안 나옴');
   A(debt ? minus > 0 && !overs : overs > 0 && !minus); if (n === 3) A(gobak > 0); console.log(n + '명' + (debt ? ' 마이너스' : '') + ' 규칙 통과. ' + N + '판, 나가리 ' + draws + ', 판돈 소진 ' + overs + ', 대신 낸 고박 ' + gobak, JSON.stringify(seen));
 }
 { // 처음부터 다시: 둘 다 동의해야 하고, 묻는 동안에는 칠 수 없고, 돈과 배수가 처음으로 돌아간다
