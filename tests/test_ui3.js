@@ -33,7 +33,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     if (plays >= 8 && !reset) { // 다시 시작은 셋 다 동의해야 한다
       const g = (await state()).game; for (let k = 0; k < 40 && !(await Y.$('#dlg[open] input')); k++) { await Y.click('#menuBtn', { timeout: 400 }).catch(() => {}); await wait(200); }
       if (await Y.$('#dlg[open] input')) {
-        reset = true; await Y.click('#dlg >> text=처음부터 다시 시작'); await Y.click('#dlg >> text="다시 시작"'); await X.click('text=좋아요', { timeout: 15000 }); await X.waitForSelector('text=민수 님에게'); A.equal((await state()).game, g);
+        reset = true; await Y.click('#dlg >> text=판돈까지 새로 시작'); await Y.click('#dlg >> text="새로 시작"'); await X.click('text=좋아요', { timeout: 15000 }); await X.waitForSelector('text=민수 님에게'); A.equal((await state()).game, g);
         await shot(Z, '셋-다시시작'); await Z.click('text=좋아요'); await wait(1500); A.equal((await state()).game, g + 1);
       }
     }

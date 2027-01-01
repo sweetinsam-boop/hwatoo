@@ -119,6 +119,12 @@ for (const n of [2, 3]) {
   A(E.act(s, 1, { t: 'reset' }) && E.act(s, 0, { t: 'reset' }) && s.ready[0] && s.ready[1]);
   const n = E.deal(s); A([0, 1].includes(n.turn) && n.reset === null && n.game === s.game + 1 && n.v > s.v); if (n.phase !== 'end') A.deepEqual([n.money, n.carry], [[10000, 10000], 1]);
 }
+{ // 판돈을 새로 정해 시작하고, 이상한 값은 거절한다. 돈이 떨어져 끝난 판에서도 된다
+  let s; do s = E.deal(null); while (s.phase === 'end'); s.over = true;
+  for (const r of [{ stake: 0, per: 1 }, { stake: 100, per: 101 }, { stake: 1.5, per: 1 }, { stake: '9', per: 1 }, { stake: 2e8, per: 1 }, {}]) A(!E.act(s, 0, { t: 'reset', rule: r }) && s.reset === null);
+  A(E.act(s, 0, { t: 'reset', rule: { stake: 777, per: 7, n: 3 } }) && s.rule.stake === 10000 && E.act(s, 1, { t: 'reset', rule: { stake: 5, per: 5 } }));
+  let d; do d = E.deal(s); while (d.phase === 'end'); A.deepEqual([d.money, d.rule.per, d.p.length, d.over], [[777, 777], 7, 2, false]);
+}
 { // 셋이면 셋 다 동의해야 한다
   let s; do s = E.deal(null, { stake: 500, per: 1, n: 3 }); while (s.phase === 'end');
   A(E.act(s, 2, { t: 'reset' }) && E.act(s, 0, { t: 'reset' }) && !E.act(s, 0, { t: 'reset' }) && !s.ready[0] && E.act(s, 1, { t: 'reset' }) && s.ready.every(Boolean)); A.equal(E.deal(s).p.length, 3);

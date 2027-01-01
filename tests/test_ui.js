@@ -23,8 +23,8 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
   // 다시 시작: 거절하면 그대로, 동의하면 새 판
   const game = () => X.evaluate(() => JSON.parse(localStorage['matgo:room:' + location.hash.slice(1)]).st.game), g0 = await game();
   for (const yes of [false, true]) {
-    await menu(Y); await Y.click('#dlg >> text=처음부터 다시 시작'); await Y.click('#dlg >> text="다시 시작"'); await Y.waitForSelector('text=물어봤어요'); await X.waitForSelector('text=지은이 님이', { timeout: 15000 }); await shot(X, '다시시작-' + yes);
-    if (yes) { await X.click('text=좋아요'); await wait(1500); A.equal(await game(), g0 + 1); await Y.waitForFunction(() => !document.querySelector('#dlg').open, null, { timeout: 15000 }); }
+    await menu(Y); await Y.click('#dlg >> text=판돈까지 새로 시작'); await Y.fill('#dlg .stakes label:nth-child(1) input', yes ? '8888' : '5'); await shot(Y, '새로시작-묻기'); if (!yes) { await Y.click('#dlg >> text="새로 시작"'); await Y.waitForSelector('#dlg .err >> text=판돈까지'); await Y.fill('#dlg .stakes label:nth-child(1) input', '9999'); } await Y.click('#dlg >> text="새로 시작"'); await Y.waitForSelector('text=물어봤어요'); await X.waitForSelector('text=지은이 님이', { timeout: 15000 }); await shot(X, '다시시작-' + yes);
+    if (yes) { await X.click('text=좋아요'); await wait(1500); A.equal(await game(), g0 + 1); A.deepEqual(await Y.$$eval('.bar .sc small', x => x.slice(0, 1).concat(x.slice(-1)).map(y => y.textContent)), ['8,888원', '8,888원'], '새 판돈'); await Y.waitForFunction(() => !document.querySelector('#dlg').open, null, { timeout: 15000 }); }
     else { await X.click('text=이어서 치기'); await Y.waitForSelector('text=이어서 치자고'); A.equal(await game(), g0); await Y.click('#dlg >> text=닫기'); }
   }
   const names = ['방장', '손님']; let plays = 0, asked = {}, ends = 0, over = 0, cut = false; const limit = Date.now() + (real ? 45000 : 75000);
@@ -35,7 +35,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
         const t = [...document.querySelectorAll('.card[tabindex="0"]')].map(x => { const r = x.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, x.classList.contains('can'), r.width]; }); const pb = document.querySelector('#passBtn'); return { t, pass: !pb.hidden }; });
       if (s.b && s.b.length) {
         if (!asked[s.d]) { asked[s.d] = 1; await shot(p, '대화-' + s.d.slice(0, 8).replace(/\W/g, x => x === ' ' ? '_' : x)); }
-        if (s.b.some(x => x.startsWith('다음 판') || x.includes('다시 시작'))) { ends++; if (s.b[0].includes('다시 시작')) { over++; A(/다 땄다|판돈 소진/.test(s.d)); const m = await p.$$eval('.bar .sc small', x => x.map(y => y.textContent).sort()); A.deepEqual(m, ['0원', '15,554원']); } console.log(names[i], s.d, '/ 판', ends); if (ends === 1) { await shot(p, '결과-' + names[i]); } }
+        if (s.b.some(x => x.startsWith('다음 판') || x.includes('다시 시작'))) { ends++; if (s.b[0].includes('다시 시작')) { over++; A(/다 땄다|판돈 소진/.test(s.d)); const m = await p.$$eval('.bar .sc small', x => x.map(y => y.textContent).sort()); A.deepEqual(m, ['0원', '17,776원']); } console.log(names[i], s.d, '/ 판', ends); if (ends === 1) { await shot(p, '결과-' + names[i]); } }
         await p.locator('#dlg button:not(:disabled)').first().click({ timeout: 2000 }).catch(() => {});
       } else if (s.t && s.t.length) {
         const c = s.t.find(x => x[2]) || s.t[0]; plays++; if (plays === 7) { await wait(400); await shot(p, '평상시'); }
@@ -52,7 +52,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     await wait(60);
   }
   A.deepEqual([await X.textContent('#barOpp .nm'), await Y.textContent('#barOpp .nm')], ['지은이', '영한이'], '새로 고쳐도 바꾼 이름');
-  if (over === 2) { await wait(1500); A.deepEqual(await X.$$eval('.bar .sc small', x => x.map(y => y.textContent)), ['7,777원', '7,777원'], '다시 시작하면 처음 판돈'); } else if (!real) A(ends && !over, '나가리가 아니면 판돈이 바닥나야 함');
+  if (over === 2) { await wait(1500); A.deepEqual(await X.$$eval('.bar .sc small', x => x.map(y => y.textContent)), ['8,888원', '8,888원'], '다시 시작하면 처음 판돈'); } else if (!real) A(ends && !over, '나가리가 아니면 판돈이 바닥나야 함');
   A.deepEqual(errs, []); A(need.big > 3); A(plays > 14, '진행이 멈춤: ' + plays); if (!real) A(ends >= 1, '한 판이 끝나지 않음');
   console.log(real ? '실제 중계 서버' : '시험 중계 서버', '통과. 받은 쪽지', JSON.stringify(heard), '낸 패', plays, '끝난 판', ends, '대화', Object.keys(asked).join(' | '));
   process.exit(0);

@@ -81,6 +81,7 @@ function rnd(n) { // 치우침 없는 0..n-1
 }
 const count = (cs, m) => cs.filter(c => mon(c) === m).length;
 // rule: {stake: 각자 시작 판돈, per: 1점에 얼마, n: 사람 수(없으면 2)}. 판돈이 바닥난 뒤에는 둘 다 처음 판돈으로 돌아간다
+const MAX = 1e8; // 판돈 한도
 const RULE = { stake: 10000, per: 100 };
 function deal(prev, rule = prev ? prev.rule : RULE, rand = rnd) {
   const keep = prev && !prev.over, n = rule.n || 2, { hand: H, floor: F } = SEATS[n], all = [...Array(n).keys()];
@@ -198,10 +199,14 @@ function act(st, p, a) {
   if (!a || typeof a !== 'object') return false;
   // 처음부터 다시: 한 사람이 묻고(reset에 그 사람), 모두 reset을 보내면(yes) 다 준비된 것으로 보고 새로 돌린다
   if (a.t === 'reset') {
-    if (st.over || (st.reset != null && st.yes.includes(p))) return false;
-    if (st.reset == null) { st.reset = p; st.yes = []; }
+    if (st.reset != null && st.yes.includes(p)) return false;
+    if (st.reset == null) { // 묻는 사람이 새 판돈을 함께 정할 수 있다
+      const r = a.rule, ok = x => Number.isInteger(x) && x > 0 && x <= MAX;
+      if (r && !(ok(r.stake) && ok(r.per) && r.per <= r.stake)) return false;
+      st.reset = p; st.yes = []; st.newRule = r ? { ...st.rule, stake: r.stake, per: r.per } : st.rule;
+    }
     st.yes.push(p);
-    if (st.yes.length === st.p.length) { st.over = true; st.ready = st.p.map(() => true); st.first = rnd(st.p.length); }
+    if (st.yes.length === st.p.length) { st.over = true; st.rule = st.newRule || st.rule; st.ready = st.p.map(() => true); st.first = rnd(st.p.length); }
     st.v++; return true;
   }
   if (a.t === 'noreset') { if (st.reset == null) return false; st.reset = null; st.v++; return true; }
@@ -265,6 +270,6 @@ function bot(vw) {
   }
   return best ? best.a : { t: 'pass' };
 }
-const api = { RULE, SEATS, CARD, KUKJIN, mon, tally, score, settle, deal, act, view, special, bot };
+const api = { RULE, MAX, SEATS, CARD, KUKJIN, mon, tally, score, settle, deal, act, view, special, bot };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
