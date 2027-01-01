@@ -1,12 +1,12 @@
 /* 효과음: 녹음 파일 없이 즉석에서 만든다. 패 치는 소리, 가야금 줄, 장구, 징. */
 (function () {
 'use strict';
-let ac, out, noise;
-const S = window.Sound = { on: true, voice: true };
+let ac, out, noise, master, vol = 1;
+const S = window.Sound = { on: true, voice: true, get ac() { return ac; }, get vol() { return vol; }, set vol(x) { vol = x; if (master) master.gain.value = x; } };
 S.unlock = () => {
   if (!ac) {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    ac = new C(); out = ac.createDynamicsCompressor(); out.threshold.value = -14; out.connect(ac.destination);
+    ac = new C(); out = ac.createDynamicsCompressor(); out.threshold.value = -14; master = ac.createGain(); master.gain.value = vol; out.connect(master).connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
@@ -65,7 +65,7 @@ S.play = (name, n) => { if (ok()) bank[name](ac.currentTime + .005, n); };
 S.say = text => {
   if (!S.on || !S.voice || !window.speechSynthesis) return;
   const v = speechSynthesis.getVoices().find(v => /^ko/i.test(v.lang)); if (!v) return; // 한국어 음성이 없으면 말하지 않는다
-  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.pitch = 1.1;
+  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.volume = vol; u.pitch = 1.1;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
 S.buzz = ms => { if (S.on && navigator.vibrate) navigator.vibrate(ms); };
