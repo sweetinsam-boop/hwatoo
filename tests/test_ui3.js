@@ -27,7 +27,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
         if (plays === 2 || plays === 9 || plays === 15) for (const [j, q] of P.entries()) await shot(q, `셋-${plays}-${names[j]}`);
         await p.mouse.move(c[0], c[1]); await p.mouse.down(); await wait(30); await p.mouse.up();
         if (plays === 4) kick();
-        if (plays === 6) { await Z.reload(); await Z.click('text=들어가서 치기'); await X.reload(); await X.click('text=방 다시 열기'); await wait(2500); A.equal(await Z.isVisible('#start'), false); } // 새로 고쳐도 이어진다
+        if (plays === 6) { await Z.reload(); await Z.click('text=들어가서 치기'); await X.reload(); await X.click('text=방 다시 열기'); await Z.waitForSelector('#start', { state: 'hidden', timeout: 15000 }); } // 새로 고쳐도 이어진다
       } else if (s.pass) await p.click('#passBtn');
     }
     if (plays >= 8 && !reset) { // 다시 시작은 셋 다 동의해야 한다

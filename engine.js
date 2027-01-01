@@ -1,4 +1,4 @@
-/* 맞고(2인 고스톱) 규칙. 화면과 통신을 모르는 순수 계산만 둔다. */
+/* 맞고와 고스톱(2~4인) 규칙. 화면과 통신을 모르는 순수 계산만 둔다. */
 (function (root) {
 'use strict';
 // 패 번호 0~47: 월 = (번호 / 4) + 1. k: 광 열 띠 피, n: 피 장수, s: 족보 묶음
@@ -15,8 +15,9 @@ const KUKJIN = 32; // 9월 열끗: 처음에는 열끗이고, 주인이 쌍피�
 const mon = c => CARD[c].m;
 // 사람 수에 따라: 손패, 바닥, 날 수 있는 점수, 피박 기준, 총통과 세 번 뻑 점수
 const SEATS = { 2: { hand: 10, floor: 8, win: 7, pibak: 7, sudden: 10 }, 3: { hand: 7, floor: 6, win: 3, pibak: 5, sudden: 3 } };
+SEATS[4] = SEATS[3]; // 넷이면 한 사람(st.out)이 쉬고 셋이 친다
 const seat = st => SEATS[st.p.length];
-const others = (st, p) => st.p.map((_, i) => (p + i) % st.p.length).slice(1); // 차례가 돌아가는 순서
+const others = (st, p) => st.p.map((_, i) => (p + i) % st.p.length).slice(1).filter(i => i !== st.out); // 차례가 돌아가는 순서
 
 function tally(cap, kukjinAsPi) {
   const g = { 광: [], 열: [], 띠: [] }; let pi = 0;
@@ -70,16 +71,16 @@ function rnd(n) { // 치우침 없는 0..n-1
   do root.crypto.getRandomValues(a); while (a[0] >= lim);
   return a[0] % n;
 }
+function shuffle(d, rand) { for (let i = d.length - 1; i > 0; i--) { const j = rand(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d; }
 const count = (cs, m) => cs.filter(c => mon(c) === m).length;
-// rule: {stake: 각자 시작 판돈, per: 1점에 얼마, n: 사람 수(없으면 2), debt: 돈이 떨어져도 마이너스로 계속}. 판돈이 바닥난 뒤에는 둘 다 처음 판돈으로 돌아간다
+// rule: {stake: 각자 시작 판돈, per: 1점에 얼마, n: 사람 수(없으면 2), debt: 돈이 떨어져도 마이너스로 계속}. 판돈이 바닥난 뒤에는 모두 처음 판돈으로 돌아간다
 const MAX = 1e8; // 판돈 한도
 const RULE = { stake: 10000, per: 100 };
 function deal(prev, rule = prev ? prev.rule : RULE, rand = rnd) {
   const keep = prev && !prev.over, n = rule.n || 2, { hand: H, floor: F } = SEATS[n], all = [...Array(n).keys()];
   let d, floor;
   do {
-    d = CARD.map(c => c.id);
-    for (let i = 47; i; i--) { const j = rand(i + 1); [d[i], d[j]] = [d[j], d[i]]; }
+    d = shuffle(CARD.map(c => c.id), rand);
     floor = d.slice(n * H, n * H + F);
   } while (floor.some(c => count(floor, mon(c)) === 4)); // 바닥에 같은 월 4장이면 다시 돌린다
   const hand = a => a.sort((x, y) => x - y);
@@ -91,12 +92,30 @@ function deal(prev, rule = prev ? prev.rule : RULE, rand = rnd) {
     ev: [], evBase: prev ? prev.evBase + prev.ev.length : 0, v: (prev ? prev.v : 0) + 1,
   };
   say(st, { e: 'deal' });
-  const four = all.map(i => st.p[i].hand.find(c => count(st.p[i].hand, mon(c)) === 4)), lucky = all.filter(i => four[i] !== undefined);
+  if (n < 4) chongtong(st);
+  else { st.phase = 'sell'; st.lead = st.turn; st.turn = (st.lead + 1) % n; } // 선은 꼭 치고, 다음 사람부터 칠지 정한다
+  return st;
+}
+// 패를 들고 칠 사람이 정해진 뒤 총통을 본다
+function chongtong(st) {
+  const all = st.p.map((_, i) => i), four = all.map(i => st.p[i].hand.find(c => count(st.p[i].hand, mon(c)) === 4)), lucky = all.filter(i => four[i] !== undefined);
   if (lucky.length > 1) draw(st);
   else for (const i of lucky) {
     say(st, { e: 'reveal', p: i, cards: st.p[i].hand.filter(c => mon(c) === mon(four[i])), t: '총통' }); sudden(st, i, '총통');
   }
-  return st;
+}
+// 넷이 칠 때 한 사람이 쉰다. 앞의 두 사람이 다 친다고 하면 마지막 사람은 광을 팔고, 먼저 죽은 사람은 광값이 없다.
+// 광값은 선이 아닌 두 사람이 광과 쌍피 한 장에 1점씩 낸다
+function rest(st, p, sell) {
+  const P = st.p[p], cards = sell ? P.hand.filter(c => CARD[c].k === '광' || CARD[c].n === 2) : [], from = [];
+  st.out = p;
+  for (const q of others(st, p)) if (q !== st.lead) {
+    const owed = cards.length * st.rule.per, pay = st.rule.debt ? owed : Math.min(owed, st.money[q]);
+    st.money[q] -= pay; st.money[p] += pay; from.push({ p: q, pay });
+  }
+  st.sale = { p, sell, cards, from, pay: from.reduce((a, f) => a + f.pay, 0) };
+  st.deck = shuffle(st.deck.concat(P.hand), rnd); P.hand = [];
+  st.turn = st.lead; st.phase = 'play'; say(st, { e: 'rest', ...st.sale }); chongtong(st);
 }
 const say = (st, e) => st.ev.push(e);
 const drop = (a, c) => a.splice(a.indexOf(c), 1);
@@ -110,12 +129,12 @@ function finish(st, w, r) {
   }
   const sum = k => r.each.reduce((a, e) => a + e[k], 0);
   st.phase = 'end'; st.res = { w, ...r, owed: sum('owed'), pay: sum('pay') };
-  st.money = st.money.map((x, i) => i === w ? x + st.res.pay : x - r.each.find(e => e.p === i).pay); st.over = !st.rule.debt && st.money.includes(0);
+  st.money = st.money.map((x, i) => i === w ? x + st.res.pay : x - (r.each.find(e => e.p === i) || { pay: 0 }).pay); st.over = !st.rule.debt && st.money.includes(0);
   st.first = w; st.carry = 1;
   say(st, { e: 'end' });
 }
 function draw(st) {
-  st.phase = 'end'; st.res = { w: -1 }; st.first = st.turn; st.carry *= 2; say(st, { e: 'end' });
+  st.phase = 'end'; st.res = { w: -1 }; st.first = st.turn; st.carry *= 2; st.over = !st.rule.debt && st.money.includes(0); say(st, { e: 'end' });
 }
 function steal(st, p, n, why) { // 다른 사람마다 n장씩
   for (const q of others(st, p)) for (let k = 0; k < n; k++) {
@@ -183,7 +202,7 @@ function judge(st) {
 function pass(st) {
   st.phase = 'play';
   if (st.p.every(last)) return draw(st);
-  st.turn = (st.turn + 1) % st.p.length;
+  st.turn = others(st, st.turn)[0];
 }
 // 손패로 할 수 있는 특별한 수: 'bomb' | 'shake' | null
 function special(hand, floor, c) {
@@ -206,7 +225,7 @@ function act(st, p, a) {
     st.yes.push(p);
     if (st.yes.length === st.p.length && st.owe) { // 못 낸 돈까지 마저 내고 다음 판으로
       st.rule = { ...st.rule, debt: true }; st.over = false; st.ready = st.p.map(() => true);
-      for (const e of st.res.each) { st.money[e.p] -= e.owed - e.pay; st.money[st.res.w] += e.owed - e.pay; }
+      for (const e of st.res.each || []) { st.money[e.p] -= e.owed - e.pay; st.money[st.res.w] += e.owed - e.pay; }
     } else if (st.yes.length === st.p.length) { st.over = true; st.rule = st.newRule || st.rule; st.ready = st.p.map(() => true); st.first = rnd(st.p.length); }
     st.v++; return true;
   }
@@ -226,7 +245,11 @@ function act(st, p, a) {
     st.v++; return true;
   }
   if (p !== st.turn) return false;
-  if (a.t === 'play' && st.phase === 'play') {
+  if (st.phase === 'sell') {
+    if (a.t === 'die') rest(st, p, false);
+    else if (a.t !== 'stay') return false;
+    else { say(st, { e: 'stay', p }); const next = (p + 1) % st.p.length; if ((next + 1) % st.p.length === st.lead) rest(st, next, true); else st.turn = next; }
+  } else if (a.t === 'play' && st.phase === 'play') {
     const c = a.card;
     if (!P.hand.includes(c)) return false;
     const sp = special(P.hand, st.floor, c);
@@ -263,13 +286,14 @@ function act(st, p, a) {
 // p가 봐도 되는 것만 담는다: 상대 손패와 더미는 장수만
 function view(st, p) {
   const P = (i) => ({ ...st.p[i], hand: i === p ? st.p[i].hand : st.p[i].hand.length });
-  return { ...st, me: p, p: st.p.map((_, i) => P(i)), deck: st.deck.length };
+  return { ...st, me: p, p: st.p.map((_, i) => P(i)), deck: st.deck.length, floor: st.phase === 'sell' ? [] : st.floor }; // 칠지 정하는 동안 바닥은 덮어 둔다
 }
 // 연습 상대: 지금 보이는 것만으로 가장 값나가는 짝을 고른다
 function bot(vw) {
   const me = vw.p[vw.me], val = c => ({ 광: 5, 열: 3, 띠: 3, 피: CARD[c].n * 1.5 })[CARD[c].k];
   if (vw.phase === 'end') return { t: 'next' };
   if (vw.phase === 'gostop') return { t: others(vw, vw.me).every(i => vw.p[i].hand > seat(vw).hand * .4 && score(vw.p[i]).total < seat(vw).win / 2) ? 'go' : 'stop' };
+  if (vw.phase === 'sell') return { t: me.hand.filter(c => CARD[c].k !== '피').length > 2 ? 'stay' : 'die' };
   if (vw.phase === 'kuk') { const y = tally(me.cap, false), pi = tally(me.cap, true); return { t: 'kuk', pi: pi.total > y.total || (pi.total === y.total && y.yeol < 4) }; }
   if (vw.phase === 'pick') return { t: 'pick', card: vw.pend.from.slice().sort((a, b) => val(b) - val(a))[0] };
   let best = null;

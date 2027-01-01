@@ -18,6 +18,7 @@ jobs:
       - run: node tests/test_rules.js
       - run: node tests/test_ui.js
       - run: node tests/test_ui3.js
+      - run: node tests/test_ui4.js
       - run: node tests/test_bot.js
       - run: node tests/test_debt.js
       - run: node tests/test_kuk.js
