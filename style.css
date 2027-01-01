@@ -42,8 +42,12 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #hint{position:absolute;left:50%;translate:-50%;white-space:nowrap;padding:2px 12px;border-radius:12px;background:#1b3226e6;font-size:14px;font-weight:600;pointer-events:none;z-index:70}#hint:empty{display:none}
 /* 넷이 칠 때 쉬는 사람 */
 #rest{position:absolute;right:8px;font-size:12px;font-weight:600;opacity:.9;z-index:70;pointer-events:none;max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rest.me{left:0;right:0;max-width:none;text-align:center;font-size:15px}
-#passBtn,#moveBtn{position:absolute;z-index:75;background:var(--band);color:var(--ink);border:0;border-radius:8px;font-weight:700;padding:0 14px;min-height:44px;box-shadow:0 2px 0 #7d6229}
+#passBtn,#moveBtn,#backBtn{position:absolute;z-index:75;background:var(--band);color:var(--ink);border:0;border-radius:8px;font-weight:700;padding:0 14px;min-height:44px;box-shadow:0 2px 0 #7d6229}
 #moveBtn{left:0;top:0;min-height:36px;padding:0 10px;font-size:13px}
+#passBtn[hidden],#moveBtn[hidden],#backBtn[hidden],#goal[hidden]{display:none}#backBtn{left:50%;translate:-50%;bottom:14px;z-index:90}#menuBtn.wait{background:var(--band);color:var(--ink)}
+/* 세이클럽 룰의 미션 */
+#goal{position:absolute;left:0;top:0;z-index:62;background:var(--ink);border:1px solid var(--band);border-radius:6px;padding:2px 1px;text-align:center;font-size:12px;font-weight:700;line-height:1.3;pointer-events:none}#goal b,#goal small{display:block;font-size:11px}#goal b{color:#ffd34d}#goal.lost{opacity:.6}
+.about{margin:4px 0 0!important;font-size:13px;opacity:.85}.about:empty{display:none}.btn.peek{flex:0 0 34%}
 /* 크게 보여 주는 패 */
 #veil{position:fixed;inset:0;background:#0b1a12;opacity:0;pointer-events:none;transition:opacity .15s;z-index:200}#veil.on{opacity:.45}
 #fly{position:fixed;left:0;top:0;width:var(--bw);height:var(--bh);transform-origin:0 0;visibility:hidden;pointer-events:none;z-index:210;perspective:900px}
@@ -57,14 +61,15 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
   text-shadow:0 0 2px var(--hong),0 4px 0 var(--hong),4px 0 0 var(--hong),-4px 0 0 var(--hong),0 -4px 0 var(--hong),0 10px 24px #000c}
 #away{position:fixed;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--hanji);padding:6px 14px;border-radius:8px;font-size:14px;z-index:230;max-width:90%;width:max-content;text-align:center;word-break:keep-all}#away button{display:block;margin:6px auto 4px;min-height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--band);color:var(--ink);font-weight:700}
 .toast{position:fixed;left:50%;translate:-50%;top:calc(env(safe-area-inset-top) + 48px);width:max-content;max-width:88%;background:var(--ink);color:var(--hanji);padding:10px 16px;border-radius:8px;font-size:14px;text-align:center;word-break:keep-all;z-index:240;pointer-events:none}
-#start{position:fixed;inset:0;z-index:300;background:inherit;background-color:var(--wool);overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:46px 20px;text-align:center}
+#start{position:fixed;inset:0;z-index:300;background:inherit;background-color:var(--wool);overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:42px 20px 50px;text-align:center}
 #start[hidden]{display:none}
-#start::before,#start::after{content:"";position:fixed;left:0;right:0;height:22px;border:solid var(--band);border-width:5px 0;pointer-events:none}#start::before{top:16px}#start::after{bottom:16px}
-h1{font:400 clamp(56px,min(20vw,11vh),96px)/.9 Brush,var(--body);margin:0}
-.fan{position:relative;width:min(80vw,340px,29vh);height:min(50vw,210px,18vh);flex:none}
+#start::before,#start::after{content:"";position:fixed;left:0;right:0;height:22px;border:solid var(--band);border-width:5px 0;pointer-events:none;z-index:-1}#start::before{top:16px}#start::after{bottom:16px}
+h1{font:400 clamp(44px,min(19vw,9vh),96px)/.9 Brush,var(--body);margin:0}
+.fan{position:relative;width:min(80vw,340px,21vh);height:min(50vw,210px,13vh);flex:none}
 .fan img{position:absolute;left:50%;bottom:0;width:31%;margin-left:-15.5%;border-radius:6%/4%;box-shadow:0 3px 10px #0008;transform-origin:50% 130%;transform:rotate(calc((var(--i) - 2)*16deg));animation:fan .6s cubic-bezier(.2,1.2,.4,1) backwards;animation-delay:calc(var(--i)*60ms)}
+@media (max-height:700px){.fan{display:none}}
 @keyframes fan{from{transform:rotate(0) translateY(60%);opacity:0}}
-#startBody{width:min(100%,340px);display:flex;flex-direction:column;gap:12px}
+#startBody{width:min(100%,340px);display:flex;flex-direction:column;gap:10px}
 #startBody p{margin:0}#startBody .row{display:flex;gap:12px}
 label{text-align:left;font-size:14px}
 input[type=text]{width:100%;font:inherit;font-size:17px;padding:11px 12px;border:0;border-radius:8px;background:var(--hanji);color:var(--ink);margin-top:4px;user-select:text;-webkit-user-select:text}

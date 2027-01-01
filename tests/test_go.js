@@ -11,7 +11,7 @@ const A = require('assert'), rig = require('./rig.js');
       s.p = [P([9, 10, 12]), P([13, 14, 24])]; s.p[who].cap = [1, 5, 9, 21, 37, 33, 25, 46, 0, ...(kuk ? [32, 2, 3, 6, 7, 10, 11] : [])]; s.p[who].go = 1; s.p[who].goAt = 7; s.p[who].kukAsked = true; s.p[1 - who].cap = [22, 23];
       const used = [...s.floor, ...s.p.flatMap(p => [...p.hand, ...p.cap])]; s.deck = [...Array(48).keys()].filter(c => !used.includes(c)); localStorage[k] = JSON.stringify(r);
     }, [who, kuk]);
-    await X.reload(); await X.click('text=방 다시 열기'); const p = [X, Y][who], btn = `#dlg button:text-is("${key}")`; await p.waitForSelector(btn, { timeout: 15000 }); await shot(p, `고스톱-${who}-${key}-${kuk}`);
+    await X.reload(); const p = [X, Y][who], btn = `#dlg button:text-is("${key}")`; await p.waitForSelector(btn, { timeout: 15000 }); await shot(p, `고스톱-${who}-${key}-${kuk}`);
     const st = () => X.evaluate(() => JSON.parse(localStorage['matgo:room:' + location.hash.slice(1)]).st); 
     if (trouble === '거절') { // 판정하는 폰이 한 번 거절해도(두 폰의 판이 다를 때) 버튼이 죽지 않고 다시 물어야 한다
       await X.evaluate(() => { const act = Engine.act; Engine.act = () => { Engine.act = act; return false; }; }); await p.click(btn); await rig.wait(1500); A(await p.isVisible(btn), '거절된 뒤 다시 물음');
@@ -30,7 +30,7 @@ const A = require('assert'), rig = require('./rig.js');
     for (const p of [Y, X]) { await p.waitForSelector('#start', { state: 'hidden' }); await menu(p); if (p === X) await shot(p, '나가기-메뉴'); await p.click('text=게임 나가기'); await p.click('text=계속 치기'); await p.waitForSelector('#dlg[open]', { state: 'detached' }).catch(() => {}); await menu(p); await p.click('text=게임 나가기'); if (p === X) await shot(p, '나가기'); await p.click('#dlg button:text-is("나가기")'); await p.waitForSelector('text=혼자 연습하기'); A.equal(await p.evaluate(() => location.hash), ''); }
     await X.click('text=님과 이어서 치기'); await Y.goto(link); await Y.click('text=들어가서 치기'); for (const p of [X, Y]) await p.waitForSelector('#start', { state: 'hidden', timeout: 15000 });
     // 판이 끝난 화면에서도 나갈 수 있다. "계속 치기"를 누르면 결과로 돌아온다
-    await X.evaluate(() => { const k = 'matgo:room:' + location.hash.slice(1), r = JSON.parse(localStorage[k]); Object.assign(r.st, { phase: 'end', pend: null, res: { w: -1 }, first: 0, v: 9000, ev: [], ready: [false, false] }); localStorage[k] = JSON.stringify(r); }); await X.reload(); await X.click('text=방 다시 열기');
+    await X.evaluate(() => { const k = 'matgo:room:' + location.hash.slice(1), r = JSON.parse(localStorage[k]); Object.assign(r.st, { phase: 'end', pend: null, res: { w: -1 }, first: 0, v: 9000, ev: [], ready: [false, false] }); localStorage[k] = JSON.stringify(r); }); await X.reload();
     await X.waitForSelector('#dlg >> text=나가리', { timeout: 15000 }); await shot(X, '나가기-결과'); await X.click('text=게임 나가기'); await X.click('text=계속 치기'); await X.waitForSelector('#dlg >> text=나가리'); console.log('나가기 됨');
   };
   const all = await Promise.allSettled([exit(), ...[0, 1].flatMap(w => ['고', '스톱'].map(k => run(w, k, k === '고'))), run(0, '고', false, '거절'), run(1, '스톱', false, '거절'), run(1, '고', false, '끊김')]);

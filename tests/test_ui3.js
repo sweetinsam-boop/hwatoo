@@ -21,13 +21,13 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
       if (s.b && s.b.length) {
         if (s.b.some(x => x.startsWith('다음 판') || x.includes('다시 시작'))) { ends++; await shot(p, '셋-결과-' + ends); console.log(names[i], s.d); const st = await state(); A.equal(st.money.reduce((a, b) => a + b), 9000); 
           for (const q of P) await q.locator('#dlg button.red:not(:disabled)').first().click({ timeout: 15000 }); await wait(1500); A.equal((await state()).game, st.game + 1, '셋 다 누르면 다음 판'); continue; }
-        await p.locator('#dlg button:not(:disabled)', { hasNotText: '나가기' }).first().click({ timeout: 2000 }).catch(() => {});
+        await p.locator('#dlg button:not(:disabled)', { hasNotText: /나가기|판 보기/ }).first().click({ timeout: 2000 }).catch(() => {});
       } else if (s.t && s.t.length) {
         const c = s.t.find(x => x[2]) || s.t[0]; plays++;
         if (plays === 2 || plays === 9 || plays === 15) for (const [j, q] of P.entries()) await shot(q, `셋-${plays}-${names[j]}`);
         await p.mouse.move(c[0], c[1]); await p.mouse.down(); await wait(30); await p.mouse.up();
         if (plays === 4) kick();
-        if (plays === 6) { await Z.reload(); await Z.click('text=들어가서 치기'); await X.reload(); await X.click('text=방 다시 열기'); for (const q of [X, Z]) await q.waitForSelector('#start', { state: 'hidden', timeout: 10000 }); await wait(500); } // 새로 고쳐도 이어진다
+        if (plays === 6) { await Z.reload(); await X.reload(); for (const q of [X, Z]) await q.waitForSelector('#start', { state: 'hidden', timeout: 10000 }); await wait(500); } // 새로 고쳐도 이어진다
       } else if (s.pass) await p.click('#passBtn');
     }
     if (plays >= 8 && !reset) { // 다시 시작은 셋 다 동의해야 한다
