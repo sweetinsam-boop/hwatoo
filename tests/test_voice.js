@@ -30,7 +30,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     A.equal(await X.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /sound/.test(k)))).vol), .5); await shot(X, '음성-음량');
     await X.click('text=음성채팅 끄기'); await tags(Y, 0); A.deepEqual(await energy(Y), []);
     await X.click('text=음성채팅 켜기'); await tags(Y, 1); // 다시 켜면 다시 이어진다
-    await X.reload(); await fake(X, .5); await X.click('text=방 다시 열기'); await tags(Y, 0); await Y.click('#voiceBtn'); await X.click('#voiceBtn'); await tags(Y, 1); await X.waitForSelector('text="음성 끔"'); A((await heard(Y, 1))[0] > 1e-4, '듣기만 하는 사람에게도 이어져야 함'); await Y.click('#voiceBtn'); await tags(X, 1); A((await heard(X, 1))[0] > 1e-4); // 새로 고친 뒤에도
+    await X.reload(); await fake(X, .5); await tags(Y, 0); await Y.click('#voiceBtn'); await X.click('#voiceBtn'); await tags(Y, 1); await X.waitForSelector('text="음성 끔"'); A((await heard(Y, 1))[0] > 1e-4, '듣기만 하는 사람에게도 이어져야 함'); await Y.click('#voiceBtn'); await tags(X, 1); A((await heard(X, 1))[0] > 1e-4); // 새로 고친 뒤에도
   };
   const three = async () => { const [P] = await sit(['하나', '두리', '세찌'], '셋이 고스톱'); for (const p of P) await p.click('#voiceBtn'); for (const p of P) await tags(p, 2); await shot(P[1], '음성-셋'); for (const e of await Promise.all(P.map(p => heard(p, 2)))) A(e.every(x => x > 1e-4), '셋이 서로 들려야 함'); };
   const denied = async () => { const [[X]] = await sit(['가', '나']); await X.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError')); }); await X.click('#voiceBtn'); await X.waitForSelector('text=마이크가 막혀 있어요'); await shot(X, '음성-막힘'); await X.click('#dlg >> text=닫기'); };
