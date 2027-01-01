@@ -7,7 +7,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 body{font:16px/1.45 var(--body);color:var(--hanji);background-color:var(--wool);
   background-image:repeating-linear-gradient(0deg,#0000 0 2px,#0000001f 2px 3px),repeating-linear-gradient(90deg,#ffffff0a 0 1px,#0000 1px 3px)}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
-button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+/* 사파리는 창을 닫을 때 손패에 초점을 돌려주며 테두리를 그린다. 금테와 헷갈리므로 손패는 글쇠를 쓸 때만 그린다 */
+.card{outline:none}button:focus-visible:not(.card),input:focus-visible,.keys .card:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
 #table{position:fixed;inset:0;max-width:560px;margin:auto;display:flex;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .bar{flex:none;height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--wool2);font-size:14px;border:solid var(--band);border-width:0;position:relative}
