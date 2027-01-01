@@ -15,6 +15,7 @@ function drop(id) { const p = peers.get(id); if (p) { hang(p); peers.delete(id);
 // 들리는 크기. 아이폰은 <audio>의 volume을 바꿀 수 없어(늘 1) 소리 처리로 줄인다. 처리를 못 쓰면 원래 크기로라도 들리게 둔다
 function loud(p) {
   const a = p.audio, ac = Sound.ac; if (!a) return; a.volume = vol;
+  if (p.amp && p.amp.context !== ac) { p.amp.src.disconnect(); p.amp.disconnect(); p.amp = null; } // 소리 처리를 새로 만든 경우
   if (!p.amp && vol < 1 && a.volume === 1 && ac) { const s = ac.createMediaStreamSource(a.srcObject); p.amp = ac.createGain(); p.amp.src = s; s.connect(p.amp).connect(ac.destination); ac.addEventListener('statechange', () => p.audio === a && loud(p)); }
   const amp = p.amp && vol < 1 && ac.state === 'running'; if (p.amp) p.amp.gain.value = amp && !deaf ? vol : 0; a.muted = deaf || !vol || !!amp;
 }

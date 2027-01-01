@@ -3,7 +3,11 @@
 'use strict';
 let ac, out, noise, master, vol = 1;
 const S = window.Sound = { on: true, voice: true, get ac() { return ac; }, get vol() { return vol; }, set vol(x) { vol = x; if (master) master.gain.value = x; } };
+// 전화, 다른 앱, 마이크를 켜고 끄는 일로 소리가 멈추면 다음에 손을 뗄 때 되살린다(사파리는 누르는 순간이 아니라 떼는 순간에만 허락한다).
+// 켜져 있다면서 시계가 멈춘 경우도 있어, 그때는 버리고 새로 만든다
+let clock = -1, at = 0;
 S.unlock = () => {
+  if (ac && ac.state === 'running') { const now = Date.now(); if (now - at > 400) { if (ac.currentTime === clock) { ac.close().catch(() => {}); ac = null; for (const k in strings) delete strings[k]; clock = -1; } else { clock = ac.currentTime; at = now; } } }
   if (!ac) {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     ac = new C(); out = ac.createDynamicsCompressor(); out.threshold.value = -14; master = ac.createGain(); master.gain.value = vol; out.connect(master).connect(ac.destination);
@@ -79,5 +83,6 @@ S.render = async name => {
   [ac, out, noise] = live; for (const k in strings) delete strings[k];
   return b.getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0);
 };
+for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => S.unlock(), true);
 S.names = Object.keys(bank);
 })();

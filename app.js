@@ -498,7 +498,7 @@ setInterval(look, 60000); document.addEventListener('visibilitychange', look);
 function resume(id) {
   let r; try { r = JSON.parse(sessionStorage.resume); } catch { /* 저절로 바뀐 것이 아님 */ } delete sessionStorage.resume; if (!r || r.id !== id) return false;
   const room = store.get('room:' + id), g = store.get('guest:' + id); if (!room && !g) return false;
-  addEventListener('pointerup', () => S.unlock()); if (room) waiting(room); else { startMsg('새 버전으로 바꾸고 이어서 들어가는 중이에요.'); guest(id, g); }
+  if (room) waiting(room); else { startMsg('새 버전으로 바꾸고 이어서 들어가는 중이에요.'); guest(id, g); }
   const t = setInterval(async () => { if (!V || running) return; clearInterval(t); toast('새 버전으로 바뀌었어요.'); if (!r.voice) return;
     try { await Voice.start(); if (r.muted) Voice.mute(true); if (r.deaf) Voice.hush(true); } catch { toast('새 버전으로 바뀌었어요. 마이크 단추를 다시 눌러 주세요.'); } }, 300);
   return true;

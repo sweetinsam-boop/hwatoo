@@ -19,6 +19,12 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     }
     return p.evaluate(() => ({ seen, bad }));
   };
+  { // 소리가 멈추면 아무 데나 누를 때 되살아난다. 켜져 있다면서 시계가 멈춘 것도 새로 만든다
+    const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기'); await p.waitForFunction(() => Sound.ac && Sound.ac.state === 'running');
+    await p.evaluate(() => Sound.ac.suspend()); A.equal(await p.evaluate(() => Sound.ac.state), 'suspended'); await p.mouse.click(5, 300); await p.waitForFunction(() => Sound.ac.state === 'running', null, { timeout: 3000 });
+    await p.evaluate(() => { window.was = Sound.ac; Object.defineProperty(was, 'currentTime', { value: 7 }); }); for (let i = 0; i < 2; i++) { await rig.wait(500); await p.mouse.click(5, 300); } await p.waitForFunction(() => Sound.ac !== was && Sound.ac.state === 'running' && was.state === 'closed', null, { timeout: 3000 });
+    const now = await p.evaluateHandle(() => Sound.ac); for (let i = 0; i < 3; i++) { await rig.wait(450); await p.mouse.click(5, 300); } A(await p.evaluate(x => x === Sound.ac, now), '멀쩡한 소리를 새로 만듦'); await p.context().close();
+  }
   { // 크게 나오는 패에 앞서 낸 패의 그림이 비치지 않게, 패마다 따로 둔 그림을 이미 풀린 채로 보여 준다
     const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기');
     await p.evaluate(() => { window.seenBig = []; window.reused = 0; const f = document.querySelector('#fly'); new MutationObserver(l => l.forEach(m => m.type === 'attributes' ? reused++ : m.addedNodes.forEach(n => n.tagName === 'IMG' && seenBig.push(n.complete && n.naturalWidth > 0)))).observe(f, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] }); });
