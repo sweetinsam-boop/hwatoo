@@ -197,10 +197,10 @@ function send(a) { if (sent) return; sent = a; close(); T.act(a); }
 // 처음부터 다시 시작: 상대가 동의해야 한다
 let asking = 0; // 내가 다시 시작을 물은 판 번호
 const fresh = v => `${won(v.rule.stake)}씩 들고 처음부터 다시 시작`;
-function resetAsk() { open([el('h2', '', '다시 시작할까요?'), el('p', '', `지금 판은 없던 일이 되고 ${fresh(V)}합니다.` + (net ? ' 상대도 동의해야 합니다.' : '')), row(button('다시 시작', 'red', () => send({ t: 'reset' })), button('취소', '', close))], true, false); }
+function resetAsk() { open([el('p', 'ttl', '다시 시작할까요?'), el('p', '', `지금 판은 없던 일이 되고 ${fresh(V)}합니다.` + (net ? ' 상대도 동의해야 합니다.' : '')), row(button('다시 시작', 'red', () => send({ t: 'reset' })), button('취소', '', close))], true, false); }
 function resetWait(v, opp) {
   if (v.reset === v.me) { asking = v.game; open([el('p', '', opp + ' 님에게 다시 시작할지 물어봤어요.'), row(button('그만두기', '', () => { asking = 0; send({ t: 'noreset' }); }))], true); }
-  else { S.play('ask'); open([el('h2', '', '다시 시작할까요?'), el('p', '', `${opp} 님이 ${fresh(v)}하자고 해요. 지금 판은 없던 일이 됩니다.`), row(button('좋아요', 'red', () => send({ t: 'reset' })), button('이어서 치기', '', () => send({ t: 'noreset' })))], true); }
+  else { S.play('ask'); open([el('p', 'ttl', '다시 시작할까요?'), el('p', '', `${opp} 님이 ${fresh(v)}하자고 해요. 지금 판은 없던 일이 됩니다.`), row(button('좋아요', 'red', () => send({ t: 'reset' })), button('이어서 치기', '', () => send({ t: 'noreset' })))], true); }
 }
 function ask() {
   const v = V; if (!v || running) return;
