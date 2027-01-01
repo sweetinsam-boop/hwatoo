@@ -222,7 +222,9 @@ dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('close', () => { if (!locked) { locked = true; if (!running) ask(); } });
 const row = (...b) => { const r = el('div', 'row'); r.append(...b); return r; };
 const noGlow = () => cards.forEach(b => b.classList.remove('can')); // 금테는 ask()가 내 차례에만 다시 두른다
-function send(a) { if (sent) return; sent = a; noGlow(); close(); T.act(a); }
+function send(a) { if (sent) return; sent = a; noGlow(); close(); T.act(a); setTimeout(() => { if (sent === a) waitHint(); }, 1200); }
+const waitHint = () => { $('#hint').textContent = '보냈어요. 방 만든 폰의 답을 기다리는 중'; };
+const refused = () => { sent = null; if (!running) { close(); ask(); } }; // 판정하는 쪽이 받지 않으면 다시 묻는다
 // 판돈까지 새로 시작: 상대가 동의해야 한다
 let asking = 0; // 내가 다시 시작을 물은 판 번호
 const fresh = r => `각자 ${won(r.stake)}씩, 1점에 ${won(r.per)}, 돈이 떨어지면 ${r.debt ? '마이너스로 계속' : '끝'}. 이렇게 새로 시작`;
@@ -242,6 +244,7 @@ function ask() {
   passBtn.textContent = '뒤집기만 하기 ' + me.bomb;
   h.textContent = v.phase === 'end' ? '' : my ? (play ? '패를 눌러 고르세요' : '') : v.phase === 'gostop' ? opp + ' 님이 고/스톱 고민 중' : v.phase === 'pick' ? opp + ' 님이 먹을 패를 고르는 중' : v.phase === 'sell' ? opp + ' 님이 칠지 고르는 중' : v.phase === 'kuk' ? opp + ' 님이 국진을 어디에 둘지 고르는 중' : '';
   if (play && !askedTurn) { askedTurn = true; S.play('turn'); } if (!my) askedTurn = false;
+  if (sent) return waitHint(); // 답을 기다리는 동안 듣지 않는 버튼을 보이지 않는다
   if (v.reset != null) return resetWait(v);
   if (asking && v.over) asking = 0; // 파산 화면에서 거절되면 그 화면으로 돌아간다
   if (asking) { const same = asking === v.game; asking = 0; if (same) return open([el('p', '', (v.p.length > 2 ? '이어서 치자는 사람이 있어요.' : opp + ' 님이 이어서 치자고 했어요.')), row(button('닫기', 'red', close))], true, false); }
@@ -353,7 +356,7 @@ function solo(rule) {
       if (i) { if (running) return void setTimeout(go, 150); E.act(st, i, E.bot(E.view(st, i))); next(); } };
     setTimeout(go, wait); };
   const next = () => { if (st.ready.every(Boolean)) st = E.deal(st); step(); };
-  T.act = a => { if (E.act(st, 0, a)) { if (a.t === 'reset') for (const i of bots) E.act(st, i, a); next(); } };
+  T.act = a => { if (E.act(st, 0, a)) { if (a.t === 'reset') for (const i of bots) E.act(st, i, a); next(); } else refused(); };
   seen = null; st = E.deal(null, rule); enter(); step();
 }
 
@@ -381,7 +384,7 @@ async function host(room, onJoin) {
   const fill = () => { while (room.guests.length < n - 1) room.guests.push({ pid: 'bot', name: '컴퓨터', bot: true }); names(); save(); if (!started && ready()) begin(); };
   const subs = el('button', '', '프로그램이 대신 치기'); // 나간 사람이 있을 때만 보인다
   subs.onclick = () => { room.guests.forEach((g, i) => { if (gone(i)) g.auto = true; }); subs.remove(); away(''); names(); bars(V); save(); push(); bots(); };
-  T.act = a => { if (E.act(room.st, 0, a)) changed(); };
+  T.act = a => { if (E.act(room.st, 0, a)) changed(); else refused(); };
   net = await Net(room.id, room.pid, m => {
     if (m.t !== 'p' && m.t !== 'a') return;
     const nick = String(m.name || '').slice(0, 10) || '상대';
@@ -418,7 +421,7 @@ async function guest(id, g) {
     if (m.t !== 's' || !m.s) return;
     if (!m.s.money) return away('방을 만든 분이 게임 화면을 새로 고쳐야 해요');
     if (!got) { got = true; S.play('join'); enter(); }
-    T.names = m.names.map((n, i) => i === m.s.me ? g.name : String(n).slice(0, 16)); if (V && !running) bars(V); if (m.s.v === v) return;
+    T.names = m.names.map((n, i) => i === m.s.me ? g.name : String(n).slice(0, 16)); if (V && !running) bars(V); if (m.s.v === v) { if (want && V && !running) { want = null; refused(); } return; } // 같은 판이 되돌아오면 내 행동을 받지 않은 것
     v = m.s.v; if (want && want.v !== v) want = null;
     render(m.s);
   }, up => { if (up) ping(); });
