@@ -102,7 +102,9 @@ const tf = (r, rot = 0) => `translate(${r.x}px,${r.y}px) scale(${r.k}) rotate(${
 const BIG = () => ({ x: G.bx, y: G.by, k: 1 });
 const anim = (n, fr, o) => { const a = n.animate(fr, { fill: 'forwards', ...o, duration: document.hidden ? 1 : calm ? o.duration * .5 : o.duration }); return Promise.race([a.finished.catch(() => {}), sleep(o.duration + 120)]); };
 let bigCard = null;
-function bigFace(c) { fly.querySelector('img').src = src(c); bigCard = c; }
+// 한 그림의 주소를 바꿔 쓰면 새 그림이 풀릴 때까지 앞서 낸 패가 보인다(사파리). 패마다 그림을 따로 두고 미리 풀어 둔다
+const faces = E.CARD.map(d => { const m = Object.assign(new Image(), { src: src(d.id), alt: '' }); m.decode().catch(() => {}); return m; });
+function bigFace(c) { fly.querySelector('img').replaceWith(faces[c]); bigCard = c; }
 function bigShow(c, from, turn) { // 작은 패가 눈앞으로 커지며 다가온다
   bigFace(c); fly.style.visibility = 'visible'; $('#veil').classList.add('on');
   if (turn) anim(fly.firstElementChild, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: .25 }, { transform: 'rotateY(0)' }], { duration: 320, easing: 'ease-out' });
