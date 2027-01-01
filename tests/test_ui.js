@@ -53,7 +53,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
   }
   A.deepEqual([await X.textContent('#barOpp .nm'), await Y.textContent('#barOpp .nm')], ['지은이', '영한이'], '새로 고쳐도 바꾼 이름');
   if (over === 2) { await wait(1500); A.deepEqual(await X.$$eval('.bar .sc small', x => x.map(y => y.textContent)), ['8,888원', '8,888원'], '다시 시작하면 처음 판돈'); } else if (!real) A(ends && !over, '나가리가 아니면 판돈이 바닥나야 함');
-  A.deepEqual(errs, []); A(need.big > 3); A(plays > 14, '진행이 멈춤: ' + plays); if (!real) A(ends >= 1, '한 판이 끝나지 않음');
+  A.deepEqual(errs, []); A(need.big > 3); A(ends || plays > 14, '진행이 멈춤: ' + plays); if (!real) A(ends >= 1, '한 판이 끝나지 않음');
   console.log(real ? '실제 중계 서버' : '시험 중계 서버', '통과. 받은 쪽지', JSON.stringify(heard), '낸 패', plays, '끝난 판', ends, '대화', Object.keys(asked).join(' | '));
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

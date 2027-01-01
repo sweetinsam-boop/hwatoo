@@ -19,5 +19,9 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     }
     return p.evaluate(() => ({ seen, bad }));
   };
+  { // 손패에 초점이 가도 테두리가 보이지 않고, 글쇠로 옮겨 다닐 때만 보인다
+    const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기'); await p.waitForSelector('.card[tabindex="0"]', { timeout: 30000 });
+    const line = () => p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle + ' ' + document.activeElement.className); await p.keyboard.press('a'); await p.focus('.card[tabindex="0"]'); A.match(await line(), /^none card/); await p.keyboard.press('Tab'); A.match(await line(), /^solid card/); await p.mouse.click(5, 300); A.ok(!(await p.evaluate(() => document.documentElement.classList.contains('keys')))); await p.context().close();
+  }
   const r = await Promise.all([0, 1, 2].map(run)); console.log(JSON.stringify(r)); A(r.every(x => x.seen > 10)); A.deepEqual(r.map(x => x.bad), [{}, {}, {}], '금테가 잘못 남음'); A.deepEqual(errs, []); console.log('금테 통과'); process.exit(0);
 })().catch(e => { console.error(e.message); process.exit(1); });

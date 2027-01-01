@@ -7,7 +7,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 body{font:16px/1.45 var(--body);color:var(--hanji);background-color:var(--wool);
   background-image:repeating-linear-gradient(0deg,#0000 0 2px,#0000001f 2px 3px),repeating-linear-gradient(90deg,#ffffff0a 0 1px,#0000 1px 3px)}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
-button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+/* 사파리는 창을 닫을 때 손패에 초점을 돌려주며 테두리를 그린다. 금테와 헷갈리므로 손패는 글쇠를 쓸 때만 그린다 */
+.card{outline:none}button:focus-visible:not(.card),input:focus-visible,.keys .card:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
 #table{position:fixed;inset:0;max-width:560px;margin:auto;display:flex;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .bar{flex:none;height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--wool2);font-size:14px;border:solid var(--band);border-width:0;position:relative}
@@ -19,6 +20,10 @@ button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid #
 #barMe .nm{max-width:12em}#barMe.on .nm::after{content:" (내 차례)"}#barMe.watch.on .nm::after{content:" 차례"}
 .tags{display:flex;gap:4px}.tags span{background:var(--band);color:var(--ink);font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap}
 #menuBtn{background:none;border:1px solid #f4ead366;border-radius:6px;min-height:32px;padding:0 10px;font-size:13px}
+/* 음성채팅: 꺼짐은 흐리게, 켜지면 금색, 상대가 켜고 기다리면 깜빡임 */
+#voiceBtn{background:none;border:1px solid #f4ead366;border-radius:6px;width:38px;min-height:32px;padding:0;display:grid;place-items:center}#voiceBtn[hidden]{display:none}
+#voiceBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#voiceBtn.on{background:var(--band);color:var(--ink)}#voiceBtn.on .off{display:none}#voiceBtn.call{animation:call 1s infinite alternate}
+@keyframes call{to{background:var(--band);color:var(--ink)}}
 #board{flex:1;position:relative;min-height:0}
 #board.jolt{animation:jolt .18s}
 @keyframes jolt{25%{transform:translate(2px,5px)}60%{transform:translate(-2px,-2px)}}
@@ -50,6 +55,7 @@ button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid #
 #shout{position:fixed;left:0;right:0;text-align:center;font:400 110px/1 Brush,var(--body);color:var(--hanji);z-index:220;pointer-events:none;opacity:0;white-space:nowrap;
   text-shadow:0 0 2px var(--hong),0 4px 0 var(--hong),4px 0 0 var(--hong),-4px 0 0 var(--hong),0 -4px 0 var(--hong),0 10px 24px #000c}
 #away{position:fixed;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--hanji);padding:6px 14px;border-radius:8px;font-size:14px;z-index:230;max-width:90%;width:max-content;text-align:center;word-break:keep-all}#away button{display:block;margin:6px auto 4px;min-height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--band);color:var(--ink);font-weight:700}
+.toast{position:fixed;left:50%;translate:-50%;top:calc(env(safe-area-inset-top) + 48px);width:max-content;max-width:88%;background:var(--ink);color:var(--hanji);padding:10px 16px;border-radius:8px;font-size:14px;text-align:center;word-break:keep-all;z-index:240;pointer-events:none}
 #start{position:fixed;inset:0;z-index:300;background:inherit;background-color:var(--wool);overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:46px 20px;text-align:center}
 #start[hidden]{display:none}
 #start::before,#start::after{content:"";position:fixed;left:0;right:0;height:22px;border:solid var(--band);border-width:5px 0;pointer-events:none}#start::before{top:16px}#start::after{bottom:16px}

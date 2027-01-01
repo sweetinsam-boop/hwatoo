@@ -12,7 +12,7 @@ module.exports = async (opt = {}) => {
     wss = new ws.WebSocketServer({ server: s, handleProtocols: () => 'mqtt' }); wss.on('connection', c => br.handle(ws.createWebSocketStream(c)));
     await new Promise(r => s.listen(0, r)); brokers = [`ws://localhost:${s.address().port}/`]; kick = () => wss.clients.forEach(c => c.terminate());
   }
-  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), errs = [], heard = {};
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] }), errs = [], heard = {};
   const open = async (who, u, size = { width: 390, height: 720 }) => {
     const c = await b.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR', ...opt }), p = await c.newPage();
     if (brokers) await p.addInitScript(x => { window.BROKERS = x; }, brokers);
