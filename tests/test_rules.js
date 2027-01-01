@@ -83,6 +83,8 @@ A(E.act(s, 2, { t: 'play', card: 2 })); A.deepEqual(s.p[2].cap.sort(), [2, 3, 6,
 
 // 봇끼리 많은 판: 48장이 항상 보존되고, 누구도 못 볼 것을 보지 않으며, 판이 끝난다
 const sum = a => a.reduce((x, y) => x + y, 0);
+// 두 사람이 함께 총통이면 한 장도 치지 않고 나가리다(넷이 칠 때는 쉴 사람을 정한 뒤)
+const twin = s => !s.ev.some(e => e.e === 'play') && s.p.filter(P => P.hand.some(c => P.hand.filter(x => E.mon(x) === E.mon(c)).length === 4)).length > 1;
 for (const [n, debt] of [[2], [3], [4], [2, true], [3, true], [4, true]]) {
   const seen = {}, rule = { stake: 10000, per: 100, n, debt }; let st = null, draws = 0, overs = 0, gobak = 0, minus = 0; const N = debt ? 1000 : 3000;
   for (let g = 0; g < N; g++) {
@@ -119,7 +121,7 @@ for (const [n, debt] of [[2], [3], [4], [2, true], [3, true], [4, true]]) {
     for (const e of st.ev) { const t = e.t || e.e; seen[t] = (seen[t] || 0) + 1; }
     if (st.res.w < 0) draws++; else A(st.res.points > 0);
     // 마지막까지 간 나가리는 더미와 손패가 모두 비어야 한다
-    if (st.res.w < 0 && !st.ev.some(e => e.t === '총통')) A(st.p.every(P => !P.hand.length && !P.bomb) && !st.deck.length || st.ev.length === 2);
+    if (st.res.w < 0 && !st.ev.some(e => e.t === '총통')) A(st.p.every(P => !P.hand.length && !P.bomb) && !st.deck.length || twin(st));
   }
   for (const t of [...(n > 3 ? ['stay', 'rest'] : []), '쪽', '뻑', '자뻑', '따닥', '싹쓸이', '흔들기', 'bomb', '총통', 'go', 'stop', 'kuk']) A(debt || seen[t], n + '명: ' + t + ' 상황이 한 번도 안 나옴');
   A(debt ? minus > 0 && !overs : overs > 0 && !minus); if (n === 3) A(gobak > 0); console.log(n + '명' + (debt ? ' 마이너스' : '') + ' 규칙 통과. ' + N + '판, 나가리 ' + draws + ', 판돈 소진 ' + overs + ', 대신 낸 고박 ' + gobak, JSON.stringify(seen));
@@ -143,6 +145,11 @@ for (const n of [2, 3]) { // 파산한 자리에서 마이너스로 이어 치�
   for (let i = 0; i < n; i++) A(E.act(s, i, { t: 'reset', debt: !i })); A.deepEqual(s.money, due); A(s.money.some(x => x < 0) && !s.over && s.ready.every(Boolean));
   const d = E.deal(s); A(d.rule.debt && d.rule.stake === 100); if (d.phase !== 'end') A.deepEqual(d.money, due);
   let q; do q = E.deal(null, rule); while (q.phase === 'end'); A(!E.act(q, 0, { t: 'reset', debt: true }), '파산 전에는 안 됨');
+}
+{ // 넷이 칠 때 두 사람이 함께 총통
+  let s = E.deal(null, { stake: 1000, per: 100, n: 4 }); const i = k => (s.lead + k) % 4, all = [...Array(48).keys()].sort((a, b) => E.mon(a) - E.mon(b));
+  s.p[i(0)].hand = [...all.slice(0, 4), 20, 24, 28]; s.p[i(2)].hand = [...all.slice(4, 8), 21, 25, 29];
+  A(E.act(s, i(1), { t: 'die' })); A.deepEqual([s.phase, s.res.w, twin(s)], ['end', -1, true]);
 }
 { // 넷이 칠 때: 선은 꼭 치고, 앞의 둘이 치면 마지막 사람이 광을 팔고, 먼저 죽으면 광값이 없다
   const mk = () => { const s = E.deal(null, { stake: 1000, per: 100, n: 4 }), i = k => (s.lead + k) % 4; return [s, i]; };
