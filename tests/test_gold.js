@@ -28,7 +28,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
   { // 크게 나오는 패에 앞서 낸 패의 그림이 비치지 않게, 패마다 따로 둔 그림을 이미 풀린 채로 보여 준다
     const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기');
     await p.evaluate(() => { window.seenBig = []; window.reused = 0; const f = document.querySelector('#fly'); new MutationObserver(l => l.forEach(m => m.type === 'attributes' ? reused++ : m.addedNodes.forEach(n => n.tagName === 'IMG' && seenBig.push(n.complete && n.naturalWidth > 0)))).observe(f, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] }); });
-    await p.waitForSelector('.card[tabindex="0"]', { timeout: 30000 }); await p.focus('.card[tabindex="0"]'); await p.keyboard.press('Enter'); await p.waitForFunction(() => seenBig.length > 1 || reused > 1, null, { timeout: 15000 });
+    await p.waitForSelector('.card[tabindex="0"]', { timeout: 30000 }); await p.focus('.card[tabindex="0"]'); await p.keyboard.press('Enter'); await p.click('text=그냥 내기', { timeout: 800 }).catch(() => {}); /* 같은 월 세 장이면 묻는다 */ await p.waitForFunction(() => seenBig.length > 1 || reused > 1, null, { timeout: 15000 });
     A.deepEqual(await p.evaluate(() => [reused, seenBig.every(Boolean)]), [0, true], '큰 패의 그림을 돌려 씀'); await p.context().close();
   }
   { // 손패에 초점이 가도 테두리가 보이지 않고, 글쇠로 옮겨 다닐 때만 보인다
