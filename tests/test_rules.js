@@ -49,6 +49,20 @@ const pi10 = [2, 3, 6, 7, 10, 11, 14, 15, 18, 19];
 s = blank({ p: [{ cap: pi10 }, { cap: [22, 23, 26, 27, 41, 42] }] }); A.equal(E.settle(s, 0).points, 2, '7장은 피박');
 s.p[1].cap.push(43); A.equal(E.settle(s, 0).points, 1, '8장은 면함');
 
+// 먹어야 할 패를 꼭 먹는지: 모든 패를 내거나 뒤집어 본다. 번호가 0인 1월 광을 없는 것으로 읽어 바닥에 남긴 적이 있다
+for (let c = 0; c < 48; c++) for (let x = 0; x < 48; x++) if (c !== x && E.mon(c) === E.mon(x)) {
+  const o = [0, 1].map(k => (E.mon(c) + k) % 12 * 4 + 3), q = [0, 1].map(k => (E.mon(c) + 3 + k) % 12 * 4 + 3); // 다른 월의 패
+  s = blank({ p: [{ hand: [c, o[0]] }, { hand: [o[1]] }], floor: [x, q[0]], deck: [q[1]] });
+  A(E.act(s, 0, { t: 'play', card: c })); A.deepEqual(s.p[0].cap.slice().sort(), [c, x].sort(), `${c}를 내서 ${x}를 먹음`);
+  s = blank({ p: [{ hand: [q[1], o[0]] }, { hand: [o[1]] }], floor: [x, q[0]], deck: [c] });
+  A(E.act(s, 0, { t: 'play', card: q[1] })); A.deepEqual(s.p[0].cap.slice().sort(), [c, x].sort(), `${c}를 뒤집어 ${x}를 먹음`);
+  for (let y = 0; y < 48; y++) if (y !== c && y !== x && E.mon(y) === E.mon(c)) { // 두 장 중 고른 것을 먹고 다른 하나는 남는다
+    s = blank({ p: [{ hand: [c, o[0]] }, { hand: [o[1]] }], floor: [x, y, q[0]], deck: [q[1]] });
+    A(E.act(s, 0, { t: 'play', card: c })); if (s.phase === 'pick') A(E.act(s, 0, { t: 'pick', card: x }));
+    A.equal(s.p[0].cap.length, 2); A(s.p[0].cap.includes(c)); A.equal(s.floor.filter(k => E.mon(k) === E.mon(c)).length, 1); if (s.p[0].cap.includes(y)) A.equal(E.CARD[x].k, E.CARD[y].k);
+  }
+}
+
 // 셋이 칠 때: 고박은 다른 사람 몫까지, 피박과 광박은 사람마다, 쪽은 모두에게서 한 장씩
 s = blank({ rule: { stake: 9000, per: 100, n: 3 }, money: [9000, 9000, 9000], p: [{ cap: [0, 8, 28] }, { cap: [2] }, { cap: [40] }] });
 let z = E.settle(s, 0); A.deepEqual(z.each.map(e => [e.p, e.points]), [[1, 6], [2, 3]]); A.equal(z.points, 9);
@@ -73,7 +87,14 @@ for (const n of [2, 3]) {
       // 봇의 수에 무작위를 섞어 드문 상황도 지나가게 한다
       if (a.t === 'play' && Math.random() < .5) { a.card = v.p[p].hand[Math.random() * v.p[p].hand.length | 0]; a.how = Math.random() < .5 ? E.special(v.p[p].hand, v.floor, a.card) : null; }
       if (a.t === 'stop' && Math.random() < .5) a.t = 'go';
+      const from = st.ev.length, before = st.floor.slice();
       A(E.act(st, p, a), JSON.stringify(a));
+      if (st.phase !== 'pick') { // 낸 패와 뒤집은 패: 같은 월이 바닥에 있었으면 뻑이 아닌 한 먹어야 한다
+        const ev = st.ev.slice(from), burst = ev.some(e => e.t === '뻑');
+        for (const e of ev) if (e.e === 'play' || e.e === 'flip') { const had = before.some(x => x !== e.card && E.mon(x) === E.mon(e.card)); if (had && !burst) A(!st.floor.includes(e.card), `${n}명: ${e.card}가 바닥에 남음`); }
+      }
+      // 먹은 패는 월마다 짝수 장이다
+      for (let m = 1; m <= 12; m++) A.equal(st.p.flatMap(P => P.cap).filter(c => E.mon(c) === m).length % 2, 0, m + '월이 짝이 안 맞음');
       const all = [...st.p.flatMap(P => [...P.hand, ...P.cap]), ...st.floor, ...st.deck];
       A.equal(all.length, 48); A.equal(new Set(all).size, 48);
       for (let m = 1; m <= 12; m++) A(st.floor.filter(c => E.mon(c) === m).length < 4);

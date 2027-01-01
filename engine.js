@@ -164,7 +164,7 @@ function afterPlay(st) { // pend: {c: 낸 패, take: 먹기로 한 바닥패, bo
     } else { say(st, { e: 'say', p, t: '따닥' }); capture(st, p, all); if (!last(P)) steal(st, p, 1, '따닥'); }
     return endTurn(st);
   }
-  if (q.take) capture(st, p, [c, q.take]);
+  if (q.take !== undefined) capture(st, p, [c, q.take]); // 1월 광은 번호가 0이라 참거짓으로 보면 안 된다
   const f = same(st, d);
   if (f.length === 2 && !alike(f[0], f[1])) { st.phase = 'pick'; st.pend = { flip: d, from: f }; return; }
   if (f.length === 3) takeStack(st, p, [d, ...f]);
