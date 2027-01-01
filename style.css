@@ -21,6 +21,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .tags{display:flex;gap:4px}.tags span{background:var(--band);color:var(--ink);font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap}
 #menuBtn{background:none;border:1px solid #f4ead366;border-radius:6px;min-height:32px;padding:0 10px;font-size:13px}
 /* 음성채팅: 꺼짐은 흐리게, 켜지면 금색, 상대가 켜고 기다리면 깜빡임 */
+#voiceState{display:grid;gap:10px}
 #voiceBtn{background:none;border:1px solid #f4ead366;border-radius:6px;width:38px;min-height:32px;padding:0;display:grid;place-items:center}#voiceBtn[hidden]{display:none}
 #voiceBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#voiceBtn.on{background:var(--band);color:var(--ink)}#voiceBtn.on .off{display:none}#voiceBtn.call{animation:call 1s infinite alternate}
 @keyframes call{to{background:var(--band);color:var(--ink)}}
