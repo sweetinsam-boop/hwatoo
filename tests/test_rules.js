@@ -74,4 +74,11 @@ for (let g = 0; g < N; g++) {
   if (st.res.w < 0 && !st.ev.some(e => e.t === '총통')) A(st.p.every(P => !P.hand.length && !P.bomb) && !st.deck.length || st.ev.length === 2);
 }
 for (const t of ['쪽', '뻑', '자뻑', '따닥', '싹쓸이', '흔들기', 'bomb', '총통', 'go', 'stop']) A(seen[t], t + ' 상황이 한 번도 안 나옴');
+{ // 처음부터 다시: 둘 다 동의해야 하고, 묻는 동안에는 칠 수 없고, 돈과 배수가 처음으로 돌아간다
+  let s; do s = E.deal(null); while (s.phase === 'end'); s.money = [3000, 17000]; s.carry = 4; const t = s.turn, mv = { t: 'play', card: s.p[t].hand[0] };
+  A(E.act(s, 0, { t: 'reset' }) && !E.act(s, 0, { t: 'reset' }) && !E.act(s, t, mv) && s.reset === 0);
+  A(E.act(s, 1, { t: 'noreset' }) && s.reset === null && !E.act(s, 1, { t: 'noreset' })); A(s.money[0] === 3000 && !s.ready[0]);
+  A(E.act(s, 1, { t: 'reset' }) && E.act(s, 0, { t: 'reset' }) && s.ready[0] && s.ready[1]);
+  const n = E.deal(s); A([0, 1].includes(n.turn) && n.reset === null && n.game === s.game + 1 && n.v > s.v); if (n.phase !== 'end') A.deepEqual([n.money, n.carry], [[10000, 10000], 1]);
+}
 A(overs > 0); console.log('규칙 통과. ' + N + '판, 나가리 ' + draws + ', 판돈 소진 ' + overs, seen);

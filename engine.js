@@ -83,7 +83,7 @@ function deal(prev, rule = prev ? prev.rule : RULE, rand = rnd) {
   const st = {
     game: (prev ? prev.game : 0) + 1, turn: prev ? prev.first : rand(2), phase: 'play',
     p: [P(d.slice(0, 10)), P(d.slice(10, 20))], floor, deck: d.slice(28), ppeokBy: {},
-    carry: keep ? prev.carry : 1, rule, money: keep ? prev.money : [rule.stake, rule.stake], over: false, pend: null, res: null, ready: [false, false],
+    carry: keep ? prev.carry : 1, rule, money: keep ? prev.money : [rule.stake, rule.stake], over: false, pend: null, res: null, ready: [false, false], reset: null,
     ev: [], evBase: prev ? prev.evBase + prev.ev.length : 0, v: (prev ? prev.v : 0) + 1,
   };
   say(st, { e: 'deal' });
@@ -178,6 +178,14 @@ function special(hand, floor, c) {
 // 두 사람의 행동. 규칙에 어긋나면 상태를 건드리지 않고 false.
 function act(st, p, a) {
   if (!a || typeof a !== 'object') return false;
+  // 처음부터 다시: 한 사람이 묻고(reset에 그 사람), 상대도 reset을 보내면 둘 다 준비된 것으로 보고 새로 돌린다
+  if (a.t === 'reset') {
+    if (st.over || st.reset === p) return false;
+    if (st.reset == null) st.reset = p; else { st.over = true; st.ready = [true, true]; st.first = rnd(2); }
+    st.v++; return true;
+  }
+  if (a.t === 'noreset') { if (st.reset == null) return false; st.reset = null; st.v++; return true; }
+  if (st.reset != null) return false;
   if (a.t === 'next') {
     if (st.phase !== 'end' || st.ready[p]) return false;
     st.ready[p] = true; st.v++; return true;
