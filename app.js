@@ -203,15 +203,15 @@ dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('close', () => { if (!locked) { locked = true; if (!running) ask(); } });
 const row = (...b) => { const r = el('div', 'row'); r.append(...b); return r; };
 function send(a) { if (sent) return; sent = a; close(); T.act(a); }
-// 처음부터 다시 시작: 상대가 동의해야 한다
+// 판돈까지 새로 시작: 상대가 동의해야 한다
 let asking = 0; // 내가 다시 시작을 물은 판 번호
-const fresh = v => `${won(v.rule.stake)}씩 들고 처음부터 다시 시작`;
+const fresh = r => `각자 ${won(r.stake)}씩, 1점에 ${won(r.per)}, 돈이 떨어지면 ${r.debt ? '마이너스로 계속' : '끝'}. 이렇게 새로 시작`;
 const nm = i => T.names[i] || '상대', foes = v => v.p.map((_, i) => i).filter(i => i !== v.me);
-function resetAsk() { open([el('p', 'ttl', '다시 시작할까요?'), el('p', '', `지금 판은 없던 일이 되고 ${fresh(V)}합니다.` + (net ? V.p.length > 2 ? ' 모두 동의해야 합니다.' : ' 상대도 동의해야 합니다.' : '')), row(button('다시 시작', 'red', () => send({ t: 'reset' })), button('취소', '', close))], true, false); }
+function resetAsk() { const k = stakes(V.rule); open([el('p', 'ttl', '새로 시작할까요?'), el('p', '', '지금 판과 딴 돈은 없던 일이 되고, 모두 아래 판돈으로 시작합니다.' + (net ? V.p.length > 2 ? ' 모두 동의해야 합니다.' : ' 상대도 동의해야 합니다.' : '')), k, row(button('새로 시작', 'red', () => { const rule = k.val(); if (rule) send({ t: 'reset', rule }); }), button('취소', '', close))], true, false); }
 function resetWait(v) {
   const left = foes(v).filter(i => !v.yes.includes(i)).map(nm).join(', ');
-  if (v.yes.includes(v.me)) { asking = v.game; open([el('p', '', left + ' 님에게 다시 시작할지 물어봤어요.'), row(button('그만두기', '', () => { asking = 0; send({ t: 'noreset' }); }))], true); }
-  else { S.play('ask'); open([el('p', 'ttl', '다시 시작할까요?'), el('p', '', `${nm(v.reset)} 님이 ${fresh(v)}하자고 해요. 지금 판은 없던 일이 됩니다.`), row(button('좋아요', 'red', () => send({ t: 'reset' })), button('이어서 치기', '', () => send({ t: 'noreset' })))], true); }
+  if (v.yes.includes(v.me)) { asking = v.game; open([el('p', '', left + ' 님에게 ' + (v.owe ? '마이너스로 계속할지' : '새로 시작할지') + ' 물어봤어요.'), row(button('그만두기', '', () => { asking = 0; send({ t: 'noreset' }); }))], true); }
+  else { S.play('ask'); open([el('p', 'ttl', v.owe ? '마이너스로 계속할까요?' : '새로 시작할까요?'), el('p', '', v.owe ? `${nm(v.reset)} 님이 끝내지 말고 이어서 치자고 해요. 못 낸 돈은 마이너스로 남습니다.` : `${nm(v.reset)} 님이 ${fresh(v.newRule || v.rule)}하자고 해요. 지금 판과 딴 돈은 없던 일이 됩니다.`), row(button('좋아요', 'red', () => send({ t: 'reset' })), button(v.owe ? '아니요' : '이어서 치기', '', () => send({ t: 'noreset' })))], true); }
 }
 function ask() {
   const v = V; if (!v || running) return;
@@ -223,6 +223,7 @@ function ask() {
   h.textContent = v.phase === 'end' ? '' : my ? (play ? '패를 눌러 고르세요' : '') : v.phase === 'gostop' ? opp + ' 님이 고/스톱 고민 중' : v.phase === 'pick' ? opp + ' 님이 먹을 패를 고르는 중' : '';
   if (play && !askedTurn) { askedTurn = true; S.play('turn'); } if (!my) askedTurn = false;
   if (v.reset != null) return resetWait(v);
+  if (asking && v.over) asking = 0; // 파산 화면에서 거절되면 그 화면으로 돌아간다
   if (asking) { const same = asking === v.game; asking = 0; if (same) return open([el('p', '', (v.p.length > 2 ? '이어서 치자는 사람이 있어요.' : opp + ' 님이 이어서 치자고 했어요.')), row(button('닫기', 'red', close))], true, false); }
   if (v.phase === 'pick' && my) {
     const two = el('div', 'two'); S.play('ask');
@@ -236,7 +237,7 @@ function ask() {
 }
 let askedTurn = false, sounded = 0;
 function result(v) {
-  const r = v.res, win = r.w === v.me, three = v.p.length > 2, opp = nm(foes(v)[0]), kids = [], broke = v.p.map((_, i) => i).filter(i => !v.money[i]);
+  const r = v.res, win = r.w === v.me, three = v.p.length > 2, opp = nm(foes(v)[0]), kids = [], broke = v.over ? v.p.map((_, i) => i).filter(i => !v.money[i]) : [];
   const title = r.w < 0 ? '나가리' : broke.includes(v.me) ? '판돈 소진' : win ? (v.over && !three ? '다 땄다!' : '이겼다!') : '졌다';
   if (sounded !== v.game) { sounded = v.game; S.play(r.w < 0 ? 'bad' : win ? 'win' : 'lose'); if (win) S.buzz([40, 60, 120]); if (v.over) S.say(title.replace('!', '')); }
   kids.push(el('h2', win ? 'red' : '', title));
@@ -258,7 +259,7 @@ function result(v) {
   kids.push(el('p', '', v.over ? `${all.join(', ')} 판돈이 다 떨어져 여기서 끝났어요.` : '남은 돈  ' + [v.me, ...foes(v)].map(i => `${i === v.me ? '나' : nm(i)} ${won(v.money[i])}`).join(', ')));
   const next = v.over ? `${won(v.rule.stake)}씩 들고 다시 시작` : '다음 판', ok = foes(v).filter(i => v.ready[i]).length, wait = (three ? foes(v).filter(i => !v.ready[i]).map(nm).join(', ') : opp) + ' 님을 기다리는 중';
   const b = button(v.ready[v.me] ? wait : next + (ok ? three ? ` (${ok}명 준비됨)` : ' (상대 준비됨)' : ''), 'red', () => { b.disabled = true; b.textContent = wait; send({ t: 'next' }); });
-  b.disabled = v.ready[v.me]; kids.push(row(b)); if (!v.over) kids.push(row(button('처음부터 다시 시작', 'line', resetAsk))); open(kids, true);
+  b.disabled = v.ready[v.me]; kids.push(row(b)); if (v.over) kids.push(row(button('마이너스로 이어서 치기', '', () => send({ t: 'reset', debt: true })))); kids.push(row(button('판돈까지 새로 시작', 'line', resetAsk))); open(kids, true);
 }
 
 /* ---------- 패 고르기: 누르면 크게, 옆으로 쓸면 다른 패, 떼면 냄 ---------- */
@@ -326,15 +327,30 @@ function solo(rule) {
   seen = null; st = E.deal(null, rule); enter(); step();
 }
 
-// room: {id, pid, name, rule, st, guests: [{pid, name}]}. 손님 i의 자리는 i + 1
+// room: {id, pid, name, rule, st, guests: [{pid, name, bot, auto}]}. 손님 i의 자리는 i + 1
+// bot: 처음부터 프로그램이 치는 자리, auto: 나간 손님 대신 프로그램이 치는 중(돌아오면 풀린다)
 async function host(room, onJoin) {
   const n = room.rule.n || 2, k = 'room:' + room.id, save = () => store.set(k, room), at = []; // at[i]: 손님 i의 소식을 마지막으로 들은 때
-  const names = () => { T.names = [room.name, ...Array.from({ length: n - 1 }, (_, i) => room.guests[i] ? room.guests[i].name : '')]; };
-  const gone = i => !at[i] || Date.now() - at[i] > 12000, off = () => room.guests.map((_, i) => i).filter(gone).map(i => i + 1);
-  let started = false; store.set('last', room.id); names();
-  const push = () => { if (room.st) room.guests.forEach((g, i) => net.send({ t: 's', to: g.pid, names: T.names, off: off(), s: E.view(room.st, i + 1) })); };
+  const names = () => { T.names = [room.name, ...Array.from({ length: n - 1 }, (_, i) => room.guests[i] ? room.guests[i].name + (room.guests[i].auto ? ' (자동)' : '') : '')]; };
+  const byBot = i => i > 0 && (room.guests[i - 1].bot || room.guests[i - 1].auto), gone = i => !byBot(i + 1) && away12(i), away12 = i => !at[i] || Date.now() - at[i] > 12000, off = () => room.guests.map((_, i) => i).filter(gone).map(i => i + 1);
+  let started = false, botTimer = 0; store.set('last', room.id); names();
+  const push = () => { if (room.st) room.guests.forEach((g, i) => g.bot || net.send({ t: 's', to: g.pid, names: T.names, off: off(), s: E.view(room.st, i + 1) })); };
   T.named = () => { store.set('name', room.name = T.names[0]); save(); push(); };
-  const changed = () => { if (room.st.ready.every(Boolean)) room.st = E.deal(room.st); save(); push(); render(E.view(room.st, 0)); };
+  const changed = () => { if (room.st.ready.every(Boolean)) room.st = E.deal(room.st); save(); push(); render(E.view(room.st, 0)); bots(); };
+  // 프로그램이 칠 차례면 잠깐 뒤에 친다. 판이 끝났을 때는 방 만든 사람이 누른 다음에 따라 누른다
+  const bots = () => {
+    clearTimeout(botTimer); const st = room.st, seats = st.p.map((_, i) => i).filter(byBot);
+    const i = seats.find(i => st.reset != null ? !st.yes.includes(i) : st.phase === 'end' ? st.ready[0] && !st.ready[i] : st.turn === i);
+    if (i) botTimer = setTimeout(() => { if (running) return bots(); if (E.act(room.st, i, st.reset != null ? { t: 'reset' } : E.bot(E.view(room.st, i)))) changed(); }, 500);
+  };
+  const begin = () => {
+    started = true; S.play('join'); enter(); if (!room.st) { room.st = E.deal(null, room.rule); return changed(); }
+    push(); render(E.view(room.st, 0)); bots();
+  };
+  const ready = () => room.st || room.guests.length === n - 1 && !off().length; // 처음에는 다 모여야 돌리고, 치던 판은 한 사람만 돌아와도 보여 준다
+  const fill = () => { while (room.guests.length < n - 1) room.guests.push({ pid: 'bot', name: '컴퓨터', bot: true }); names(); save(); if (!started && ready()) begin(); };
+  const subs = el('button', '', '프로그램이 대신 치기'); // 나간 사람이 있을 때만 보인다
+  subs.onclick = () => { room.guests.forEach((g, i) => { if (gone(i)) g.auto = true; }); subs.remove(); away(''); names(); bars(V); save(); push(); bots(); };
   T.act = a => { if (E.act(room.st, 0, a)) changed(); };
   net = await Net(room.id, room.pid, m => {
     if (m.t !== 'p' && m.t !== 'a') return;
@@ -342,23 +358,21 @@ async function host(room, onJoin) {
     let i = room.guests.findIndex(g => g.pid === m.from);
     if (i < 0) { // 처음 온 손님, 또는 손님이 다른 브라우저로 다시 들어온 경우(같은 이름의 빈자리 먼저)
       const empty = room.guests.map((_, j) => j).filter(gone);
-      i = room.guests.length < n - 1 ? room.guests.length : empty.find(j => room.guests[j].name === nick) ?? empty[0] ?? -1;
+      i = room.guests.length < n - 1 ? room.guests.length : empty.find(j => room.guests[j].name === nick) ?? empty[0] ?? room.guests.findIndex(g => g.bot || g.auto); // 늦게 온 사람은 프로그램 자리에 앉는다
       if (i < 0) return net.send({ t: 'full', to: m.from });
       room.guests[i] = { pid: m.from, name: '' }; at[i] = 0;
     }
     at[i] = Date.now(); const g = room.guests[i];
-    if (nick !== g.name) { g.name = nick; names(); save(); if (V && started) { if (!running) bars(V); push(); } }
+    if (nick !== g.name || g.auto) { g.name = nick; g.auto = false; names(); save(); if (V && started) { if (!running) bars(V); push(); } }
     if (!started) {
-      onJoin(room.guests.filter((_, j) => !gone(j)).map(g => g.name));
-      // 처음에는 다 모여야 돌리고, 치던 판은 한 사람만 돌아와도 보여 준다
-      if (!room.st && (room.guests.length < n - 1 || off().length)) return room.guests.forEach((g, j) => gone(j) || net.send({ t: 'w', to: g.pid, names: T.names.filter(Boolean), n }));
-      started = true; S.play('join'); enter(); if (room.st) { push(); render(E.view(room.st, 0)); return; }
-      room.st = E.deal(null, room.rule); return changed();
+      onJoin(room.guests.filter((_, j) => !gone(j)).map(g => g.name), fill);
+      if (!ready()) return room.guests.forEach((g, j) => gone(j) || net.send({ t: 'w', to: g.pid, names: T.names.filter(Boolean), n }));
+      return begin();
     }
     if (m.t === 'a' && m.v === room.st.v && E.act(room.st, i + 1, m.a)) return changed();
     if (m.t === 'a' || m.v !== room.st.v) push(); else net.send({ t: 'p', to: m.from, off: off() });
   }, () => {});
-  presence(off);
+  presence(off, null, subs);
 }
 async function guest(id, g) {
   const k = 'guest:' + id; store.set(k, g); let v = 0, want = null, got = false, off = [];
@@ -374,19 +388,20 @@ async function guest(id, g) {
     if (m.t !== 's' || !m.s) return;
     if (!m.s.money) return away('방을 만든 분이 게임 화면을 새로 고쳐야 해요');
     if (!got) { got = true; S.play('join'); enter(); }
-    T.names = m.names.map((n, i) => i === m.s.me ? g.name : String(n).slice(0, 10)); if (V && !running) bars(V); if (m.s.v === v) return;
+    T.names = m.names.map((n, i) => i === m.s.me ? g.name : String(n).slice(0, 16)); if (V && !running) bars(V); if (m.s.v === v) return;
     v = m.s.v; if (want && want.v !== v) want = null;
     render(m.s);
   }, up => { if (up) ping(); });
   presence(() => Date.now() - peerAt > 12000 ? [0] : off.filter(i => V && i !== V.me), ping);
 }
 // who(): 지금 자리를 비운 사람들의 자리 번호
-function presence(who, ping) {
+function presence(who, ping, subs) {
   clearInterval(tick);
   tick = setInterval(() => {
     if (ping && !document.hidden) ping();
     if (!$('#start').hidden) return;
     const w = who(); away(!net.up().length ? '연결이 끊겨 다시 잇는 중이에요' : w.length ? w.map(nm).join(', ') + ' 님이 자리를 비웠어요. 돌아오면 이어집니다' : '');
+    if (subs) { if (!w.length || !V) subs.remove(); else { const inDlg = dlg.open && (V.phase === 'end' || V.reset != null); subs.className = inDlg ? 'btn' : ''; (inDlg ? dlg : $('#away')).append(subs); } }
   }, 3000);
 }
 
@@ -396,9 +411,10 @@ $('.fan').append(...[0, 8, 28, 40, 44].map((c, i) => { const m = Object.assign(n
 const nameBox = (text, value) => { const l = el('label', '', text), i = Object.assign(el('input'), { type: 'text', maxLength: 10, value, placeholder: '10자까지', autocomplete: 'nickname' }); l.append(i); l.box = i; return l; };
 const field = (text = '내 이름') => { const l = nameBox(text, myName()); l.val = () => { const n = l.box.value.trim(); store.set('name', n); return n; }; return l; };
 // 판돈 정하기: 실제 돈이 아니라 게임 안에서만 쓰는 돈. 잘못 적으면 val()이 null이고 까닭을 보여 준다
-const MAX = 1e8;
-function stakes() {
-  const last = { ...(store.get('rule') || E.RULE) }, d = el('div'), two = el('div', 'stakes'), no = el('p', 'err', '');
+const MAX = E.MAX;
+// now: 치는 중에 판돈을 새로 정할 때의 지금 규칙(사람 수는 못 바꾼다)
+function stakes(now) {
+  const last = { ...(now || store.get('rule') || E.RULE) }, d = el('div'), two = el('div', 'stakes'), no = el('p', 'err', '');
   const money = (text, n) => {
     const l = el('label', '', text), i = Object.assign(el('input'), { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 11, value: n.toLocaleString('ko-KR') });
     i.num = () => +i.value.replace(/\D/g, ''); i.onfocus = () => i.select();
@@ -407,14 +423,14 @@ function stakes() {
   };
   const a = money('각자 판돈(원)', last.stake), b = money('1점에(원)', last.per); d.append(two, no);
   d.val = () => {
-    const r = { stake: a.num(), per: b.num() }, bad = !r.stake || r.stake > MAX ? [a, '판돈은 1원부터 1억 원까지 적어 주세요.'] : !r.per || r.per > r.stake ? [b, '1점당 금액은 1원부터 판돈까지 적어 주세요.'] : null;
+    const r = { stake: a.num(), per: b.num(), debt: !!last.debt }, bad = !r.stake || r.stake > MAX ? [a, '판돈은 1원부터 1억 원까지 적어 주세요.'] : !r.per || r.per > r.stake ? [b, '1점당 금액은 1원부터 판돈까지 적어 주세요.'] : null;
     if (bad) { no.textContent = bad[1]; bad[0].focus(); return null; }
     r.n = last.n || 2; store.set('rule', r); return r;
   };
-  // 몇 명이 칠지
-  const seg = el('div', 'seg'), draw = () => { const n = last.n || 2; [...seg.children].forEach((b, i) => b.setAttribute('aria-pressed', i + 2 === n)); d.onpick && d.onpick(n); };
-  seg.append(...['둘이 맞고', '셋이 고스톱'].map((t, i) => { const b = el('button', '', t); b.onclick = () => { last.n = i + 2; draw(); }; return b; }));
-  d.prepend(seg); d.draw = draw; return d;
+  const seg = (names, now, pick) => { const s = el('div', 'seg'), show = k => [...s.children].forEach((b, i) => b.setAttribute('aria-pressed', i === k)); s.append(...names.map((t, i) => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { show(i); pick(i); }; return b; })); show(now); return s; };
+  d.draw = () => d.onpick && d.onpick(last.n || 2);
+  const end = el('div', 'endrule'); end.append(el('span', '', '돈이 떨어지면'), seg(['끝내기', '마이너스로 계속'], last.debt ? 1 : 0, i => { last.debt = !!i; })); two.after(end);
+  if (!now) d.prepend(seg(['둘이 맞고', '셋이 고스톱'], (last.n || 2) - 2, i => { last.n = i + 2; d.draw(); })); return d;
 }
 const startMsg = t => { body.replaceChildren(el('p', '', t)); };
 const linkOf = id => location.href.split('#')[0] + '#' + id;
@@ -423,12 +439,13 @@ function waiting(room) {
   const url = linkOf(room.id), msg = el('p', 'err', ''), copy = async () => { try { await navigator.clipboard.writeText(url); msg.textContent = '링크를 복사했어요. 카톡에 붙여 넣으세요.'; } catch { msg.textContent = '아래 링크를 길게 눌러 복사하세요.'; } };
   room.guests ||= room.guest ? [{ pid: room.guest, name: room.gname || '상대' }] : []; // 둘만 치던 때 만든 방
   if (room.st && !room.st.money) Object.assign(room.st, { rule: E.RULE, money: [E.RULE.stake, E.RULE.stake], over: false }); // 판돈이 없던 때 만든 방
-  const n = room.rule ? room.rule.n || 2 : 2, who = el('p', '', room.st ? room.guests.map(g => g.name).join(', ') + ' 님이 링크를 다시 열면 이어집니다.' : n > 2 ? '이 링크를 두 사람에게 보내세요. 셋이 모이면 패를 돌립니다.' : '이 링크를 보내세요. 상대가 열면 바로 패를 돌립니다.');
+  const n = room.rule ? room.rule.n || 2 : 2, who = el('p', '', room.st ? room.guests.map(g => g.name).join(', ') + ' 님이 링크를 다시 열면 이어집니다.' : n > 2 ? '이 링크를 두 사람에게 보내세요. 셋이 모이면 패를 돌립니다. 한 사람만 들어와도 남은 자리는 프로그램이 칠 수 있습니다.' : '이 링크를 보내세요. 상대가 열면 바로 패를 돌립니다.');
   room.rule ||= E.RULE;
   body.replaceChildren(who,
     button('초대 링크 보내기', 'red', async () => { S.unlock(); if (navigator.share) { try { return await navigator.share({ title: '맞고 한 판 치자', url }); } catch (e) { if (e.name === 'AbortError') return; } } copy(); }),
     button('링크 복사', '', copy), msg, el('div', 'link', url), el('p', 'err', '링크를 보낸 뒤 이 화면으로 돌아와 주세요.'), button('처음으로', 'line', () => { net && net.close(); net = null; clearInterval(tick); peerAt = 0; home(); }));
-  host(room, here => { if (!room.st && here.length) who.textContent = `${here.join(', ')} 님이 들어왔어요. ${n - 1 - here.length}명 더 오면 시작합니다.`; });
+  const sub = button('빈자리는 프로그램이 치기', 'red');
+  host(room, (here, fill) => { if (room.st || !here.length) return; who.textContent = `${here.join(', ')} 님이 들어왔어요. ${n - 1 - here.length}명 더 오면 시작합니다.`; sub.onclick = () => { S.unlock(); fill(); }; if (!sub.isConnected) who.after(sub); });
 }
 function home() {
   history.replaceState(null, '', location.pathname + location.search);
@@ -437,7 +454,7 @@ function home() {
   k.onpick = n => { mk.textContent = n > 2 ? '셋이 칠 방 만들기' : '둘이 칠 방 만들기'; $('h1').textContent = n > 2 ? '고스톱' : '맞고 한 판'; }; k.draw();
   body.replaceChildren(f, k, mk);
   if (old && old.st) body.append(button(`${old.guests ? old.guests.map(g => g.name).join(', ') : old.gname || '상대'} 님과 이어서 치기`, '', () => { S.unlock(); f.val(); waiting(old); }));
-  body.append(button('연습 상대와 쳐 보기', 'line', () => { S.unlock(); f.val(); const rule = k.val(); if (rule) solo(rule); }), button('규칙 보기', 'line', () => rules()));
+  body.append(row(button('혼자 연습하기', 'line', () => { S.unlock(); f.val(); const rule = k.val(); if (rule) solo(rule); }), button('규칙 보기', 'line', () => rules())));
 }
 function join(id) {
   const mine = store.get('room:' + id); if (mine) return waitTap('내가 만든 방이에요.', '방 다시 열기', () => waiting(mine));
@@ -451,14 +468,15 @@ const opt = Object.assign({ on: true, voice: true }, store.get('sound')); S.on =
 function sw(text, k) { const l = el('label', 'sw', text), i = Object.assign(el('input'), { type: 'checkbox', checked: S[k] }); i.onchange = () => { S[k] = i.checked; store.set('sound', { on: S.on, voice: S.voice }); S.unlock(); S.play('slap'); }; l.append(i); return l; }
 // 입력하는 대로 바로 바뀐다. 비우면 쓰던 이름을 그대로 둔다
 function rename(text, i) { const l = nameBox(text, T.names[i]); l.box.oninput = () => { const n = l.box.value.trim(); if (!n) return; T.names[i] = n; bars(V); T.named(i); }; return l; }
-$('#menuBtn').onclick = () => { if (running || !V) return; open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(i > 1 ? '연습 상대2 이름' : '연습 상대 이름', i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), button('규칙 보기', '', () => rules()), button('처음부터 다시 시작', '', resetAsk), row(button('닫기', 'line', close)), row(button('처음 화면으로', 'line', () => location.reload()))], true, false); };
+$('#menuBtn').onclick = () => { if (running || !V) return; open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(i > 1 ? '연습 상대2 이름' : '연습 상대 이름', i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('닫기', 'line', close)), row(button('처음 화면으로', 'line', () => location.reload()))], true, false); };
 const RULES = [
   ['점수가 나는 법', ['광 3장 3점(비광이 끼면 2점), 4장 4점, 5장 15점', '고도리(2월 · 4월 · 8월의 새) 5점', '홍단, 청단, 초단 각 3점', '열끗 5장, 띠 5장, 피 10장부터 1점이고 한 장 늘 때마다 1점씩', '9월 국진은 열끗과 쌍피 중 유리한 쪽으로 자동 계산']],
   ['고와 스톱', ['7점이 되면 고나 스톱을 고릅니다', '고 한 번에 1점씩 더하고, 3고부터 2배, 4배, 8배', '고를 부른 뒤 점수가 더 나야 다시 고르거나 멈출 수 있습니다']],
-  ['판돈', ['방을 만들 때 각자 판돈과 1점당 금액을 직접 적습니다', '이긴 점수만큼 돈이 오가고, 한쪽 돈이 다 떨어지면 거기서 끝납니다', '그 전에도 메뉴에서 처음부터 다시 시작할 수 있습니다(상대가 동의해야 합니다)', '모자라면 남은 돈까지만 냅니다', '게임 안에서만 쓰는 돈입니다']],
+  ['판돈', ['방을 만들 때 각자 판돈과 1점당 금액을 직접 적습니다', '이긴 점수만큼 돈이 오가고, 한쪽 돈이 다 떨어지면 거기서 끝납니다', '메뉴의 "판돈까지 새로 시작"으로 언제든 판돈을 새로 정하고 처음부터 칠 수 있습니다(모두 동의해야 합니다)', '모자라면 남은 돈까지만 냅니다', '"마이너스로 계속"을 고르면 돈이 떨어져도 끝나지 않고 빚으로 남습니다. 파산한 뒤에도 모두 동의하면 마이너스로 이어 칠 수 있습니다', '게임 안에서만 쓰는 돈입니다']],
   ['피를 한 장 뺏는 경우', ['쪽: 낸 패를 뒤집은 패로 바로 먹음', '따닥: 같은 월 네 장을 한 번에 먹음', '싹쓸이: 바닥을 모두 비움', '폭탄: 손의 세 장과 바닥 한 장을 한꺼번에', '상대가 싼 뻑을 먹음(자기가 싼 것은 자뻑, 두 장)', '손에 든 마지막 패로는 쪽, 따닥, 싹쓸이를 해도 뺏지 않습니다']],
   ['2배가 되는 경우', ['흔들기, 폭탄: 한 번마다 2배', '피박: 이긴 쪽이 피로 점수를 냈고 진 쪽 피가 7장 이하', '광박: 이긴 쪽이 광으로 점수를 냈고 진 쪽에 광이 없음', '멍따: 열끗 7장 이상', '고박: 고를 부른 사람이 짐', '나가리 다음 판']],
   ['셋이 칠 때', ['7장씩 들고 바닥에 6장을 깝니다. 3점부터 날 수 있습니다', '진 두 사람이 각자 냅니다. 피박(피 5장 이하)과 광박은 걸린 사람만 2배', '고박: 고를 부르고 지면 2배가 아니라 다른 사람 몫까지 혼자 냅니다', '쪽, 따닥, 싹쓸이, 폭탄, 뻑 먹기는 두 사람에게서 한 장씩(자뻑은 두 장씩) 뺏습니다', '총통과 세 번 싸기는 3점으로 이깁니다', '한 사람이라도 돈이 떨어지면 끝납니다', '광팔이와 독박은 없습니다']],
+  ['프로그램이 대신 치기', ['셋이 칠 방에 한 사람만 들어왔으면 빈자리를 프로그램이 칠 수 있습니다. 늦게 온 사람은 그 자리에 앉습니다', '치다가 나간 사람이 있으면 방 만든 사람이 프로그램에게 맡길 수 있고, 돌아오면 다시 직접 칩니다']],
   ['그 밖에', ['처음에 같은 월 네 장을 들면 총통, 10점으로 바로 이김', '한 판에 세 번 싸면 10점으로 이김', '폭탄을 던진 뒤 두 번은 패를 내지 않고 뒤집기만 할 수 있습니다', '첫 판은 선을 무작위로 정하고, 다음부터 이긴 사람이 선', '보너스 피는 넣지 않았습니다']],
 ];
 function rules() {
