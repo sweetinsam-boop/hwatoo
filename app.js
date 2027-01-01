@@ -209,7 +209,9 @@ function close() { if (dlg.open) dlg.close(); }
 dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('close', () => { if (!locked) { locked = true; if (!running) ask(); } });
 const row = (...b) => { const r = el('div', 'row'); r.append(...b); return r; };
-function send(a) { if (sent) return; sent = a; close(); T.act(a); }
+function send(a) { if (sent) return; sent = a; close(); T.act(a); setTimeout(() => { if (sent === a && !running) waitHint(); }, 1200); }
+const waitHint = () => { $('#hint').textContent = '보냈어요. 방 만든 폰의 답을 기다리는 중'; };
+const refused = () => { sent = null; if (!running) { close(); ask(); } }; // 판정하는 쪽이 받지 않으면 다시 묻는다
 // 판돈까지 새로 시작: 상대가 동의해야 한다
 let asking = 0; // 내가 다시 시작을 물은 판 번호
 const fresh = r => `각자 ${won(r.stake)}씩, 1점에 ${won(r.per)}, 돈이 떨어지면 ${r.debt ? '마이너스로 계속' : '끝'}. 이렇게 새로 시작`;
@@ -229,6 +231,8 @@ function ask() {
   passBtn.textContent = '뒤집기만 하기 ' + me.bomb;
   h.textContent = v.phase === 'end' ? '' : my ? (play ? '패를 눌러 고르세요' : '') : v.phase === 'gostop' ? opp + ' 님이 고/스톱 고민 중' : v.phase === 'pick' ? opp + ' 님이 먹을 패를 고르는 중' : v.phase === 'kuk' ? opp + ' 님이 국진을 어디에 둘지 고르는 중' : '';
   if (play && !askedTurn) { askedTurn = true; S.play('turn'); } if (!my) askedTurn = false;
+  if (sent) return waitHint(); // 답을 기다리는 동안 듣지 않는 버튼을 보이지 않는다
+  if (moveNow(v)) return;
   if (v.reset != null) return resetWait(v);
   if (asking && v.over) asking = 0; // 파산 화면에서 거절되면 그 화면으로 돌아간다
   if (asking) { const same = asking === v.game; asking = 0; if (same) return open([el('p', '', (v.p.length > 2 ? '이어서 치자는 사람이 있어요.' : opp + ' 님이 이어서 치자고 했어요.')), row(button('닫기', 'red', close))], true, false); }
@@ -302,7 +306,14 @@ function choose(c) {
   open([el('p', '', sp === 'bomb' ? '같은 월 세 장으로 폭탄! 피 한 장을 뺏고 이기면 2배' : '같은 월 세 장을 보여 주고 흔들면 이겼을 때 2배'), show,
     row(button(sp === 'bomb' ? '폭탄' : '흔들기', 'red', () => go(sp)), button('그냥 내기', '', () => go())), row(button('다른 패 고르기', 'line', back))], true);
 }
-moveBtn.onclick = () => { if (V && !busy && V.reset == null) { S.unlock(); send({ t: 'kuk', pi: true }); } };
+// 패가 움직이는 동안 눌러도 잊지 않고, 움직임이 끝나는 대로 넘긴다
+let moveSoon = false;
+moveBtn.onclick = () => { S.unlock(); S.play('lift'); if (!V) return; moveSoon = true; moveBtn.textContent = '쌍피로 넘기는 중'; if (!running) ask(); };
+function moveNow(v) { // 눌러 둔 것이 있으면 보낸다
+  if (!moveSoon || sent) return false;
+  const ok = E.canMove(v.p[v.me]) && v.phase !== 'end' && v.reset == null; moveSoon = false; moveBtn.textContent = '국진을 쌍피로';
+  if (ok) send({ t: 'kuk', pi: true }); return ok;
+}
 board.addEventListener('pointerdown', e => {
   S.unlock(); if (e.button || !V || busy) return;
   const c = handAt(e.clientX, e.clientY); if (c === null || !can(c)) return;
@@ -335,7 +346,7 @@ function solo(rule) {
       if (i) { if (running) return void setTimeout(go, 150); E.act(st, i, E.bot(E.view(st, i))); next(); } };
     setTimeout(go, wait); };
   const next = () => { if (st.ready.every(Boolean)) st = E.deal(st); step(); };
-  T.act = a => { if (E.act(st, 0, a)) { if (a.t === 'reset') for (const i of bots) E.act(st, i, a); next(); } };
+  T.act = a => { if (E.act(st, 0, a)) { if (a.t === 'reset') for (const i of bots) E.act(st, i, a); next(); } else refused(); };
   seen = null; st = E.deal(null, rule); enter(); step();
 }
 
@@ -363,7 +374,7 @@ async function host(room, onJoin) {
   const fill = () => { while (room.guests.length < n - 1) room.guests.push({ pid: 'bot', name: '컴퓨터', bot: true }); names(); save(); if (!started && ready()) begin(); };
   const subs = el('button', '', '프로그램이 대신 치기'); // 나간 사람이 있을 때만 보인다
   subs.onclick = () => { room.guests.forEach((g, i) => { if (gone(i)) g.auto = true; }); subs.remove(); away(''); names(); bars(V); save(); push(); bots(); };
-  T.act = a => { if (E.act(room.st, 0, a)) changed(); };
+  T.act = a => { if (E.act(room.st, 0, a)) changed(); else refused(); };
   net = await Net(room.id, room.pid, m => {
     if (m.t !== 'p' && m.t !== 'a') return;
     const nick = String(m.name || '').slice(0, 10) || '상대';
@@ -400,7 +411,7 @@ async function guest(id, g) {
     if (m.t !== 's' || !m.s) return;
     if (!m.s.money) return away('방을 만든 분이 게임 화면을 새로 고쳐야 해요');
     if (!got) { got = true; S.play('join'); enter(); }
-    T.names = m.names.map((n, i) => i === m.s.me ? g.name : String(n).slice(0, 16)); if (V && !running) bars(V); if (m.s.v === v) return;
+    T.names = m.names.map((n, i) => i === m.s.me ? g.name : String(n).slice(0, 16)); if (V && !running) bars(V); if (m.s.v === v) { if (want && V && !running) { want = null; refused(); } return; } // 같은 판이 되돌아오면 내 행동을 받지 않은 것
     v = m.s.v; if (want && want.v !== v) want = null;
     render(m.s);
   }, up => { if (up) ping(); });
