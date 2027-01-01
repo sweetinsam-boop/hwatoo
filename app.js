@@ -83,12 +83,13 @@ function layout(v, still) {
   bars(v);
 }
 function bars(v) {
+  voiceBtn.hidden = !net || T.who.filter(x => x !== 'bot').length < 2;
   for (let i = 0; i < v.p.length; i++) {
     const k = slot(v, i), b = $(['#barMe', '#barOpp', '#barOpp2'][k]), P = v.p[i], s = E.score(P).total, sc = b.querySelector('.sc'), tg = b.querySelector('.tags');
     b.querySelector('.nm').textContent = T.names[i] || (i === v.me ? '나' : '상대');
     b.classList.toggle('on', v.turn === i && v.phase !== 'end');
     sc.replaceChildren(s + '점 ', el('small', '', won(v.money[i])));
-    tg.replaceChildren(...[P.go && P.go + '고', P.shake && '흔듦 ' + P.shake, v.carry > 1 && i === v.me && '이번 판 x' + v.carry].filter(Boolean).map(t => el('span', '', t)));
+    tg.replaceChildren(...[P.go && P.go + '고', P.shake && '흔듦 ' + P.shake, v.carry > 1 && i === v.me && '이번 판 x' + v.carry, k && { on: '음성', mute: '음성 끔' }[Voice.state(T.who[i])]].filter(Boolean).map(t => el('span', '', t)));
     if (!k) continue;
     const n = P.hand, bk = b.querySelector('.backs');
     while (bk.children.length > n) bk.lastChild.remove(); while (bk.children.length < n) bk.append(el('i'));
@@ -336,7 +337,7 @@ addEventListener('resize', () => { measure(); if (V && !running) layout(V, true)
 
 /* ---------- 자리: 방 만든 쪽이 패를 돌리고 판정한다 ---------- */
 // T.act(a): 내 행동, T.names: [방 만든 사람, 손님, 손님], T.named(i): 치는 중에 i번 이름을 바꾼 뒤 할 일
-const T = { names: ['', ''], act() {}, named() {} };
+const T = { names: ['', ''], who: [], act() {}, named() {} }; // who: 자리마다의 기기 번호(음성 연결용)
 let net = null, peerAt = 0, tick = null; // peerAt: 손님이 방장 소식을 마지막으로 들은 때
 const away = t => { const a = $('#away'); a.hidden = !t; a.textContent = t || ''; };
 const enter = () => { $('#start').hidden = true; measure(); };
@@ -357,10 +358,10 @@ function solo(rule) {
 // bot: 처음부터 프로그램이 치는 자리, auto: 나간 손님 대신 프로그램이 치는 중(돌아오면 풀린다)
 async function host(room, onJoin) {
   const n = room.rule.n || 2, k = 'room:' + room.id, save = () => store.set(k, room), at = []; // at[i]: 손님 i의 소식을 마지막으로 들은 때
-  const names = () => { T.names = [room.name, ...Array.from({ length: n - 1 }, (_, i) => room.guests[i] ? room.guests[i].name + (room.guests[i].auto ? ' (자동)' : '') : '')]; };
+  const names = () => { T.who = [room.pid, ...room.guests.map(g => g.pid)]; T.names = [room.name, ...Array.from({ length: n - 1 }, (_, i) => room.guests[i] ? room.guests[i].name + (room.guests[i].auto ? ' (자동)' : '') : '')]; };
   const byBot = i => i > 0 && (room.guests[i - 1].bot || room.guests[i - 1].auto), gone = i => !byBot(i + 1) && away12(i), away12 = i => !at[i] || Date.now() - at[i] > 12000, off = () => room.guests.map((_, i) => i).filter(gone).map(i => i + 1);
   let started = false, botTimer = 0; store.set('last', room.id); names();
-  const push = () => { if (room.st) room.guests.forEach((g, i) => g.bot || net.send({ t: 's', to: g.pid, names: T.names, off: off(), s: E.view(room.st, i + 1) })); };
+  const push = () => { if (room.st) room.guests.forEach((g, i) => g.bot || net.send({ t: 's', to: g.pid, names: T.names, who: T.who, off: off(), s: E.view(room.st, i + 1) })); };
   T.named = () => { store.set('name', room.name = T.names[0]); save(); push(); };
   const changed = () => { if (room.st.ready.every(Boolean)) room.st = E.deal(room.st); save(); push(); render(E.view(room.st, 0)); bots(); };
   // 프로그램이 칠 차례면 잠깐 뒤에 친다. 판이 끝났을 때는 방 만든 사람이 누른 다음에 따라 누른다
@@ -379,6 +380,7 @@ async function host(room, onJoin) {
   subs.onclick = () => { room.guests.forEach((g, i) => { if (gone(i)) g.auto = true; }); subs.remove(); away(''); names(); bars(V); save(); push(); bots(); };
   T.act = a => { if (E.act(room.st, 0, a)) changed(); else refused(); };
   net = await Net(room.id, room.pid, m => {
+    if (m.t === 'r') return Voice.got(m);
     if (m.t !== 'p' && m.t !== 'a') return;
     const nick = String(m.name || '').slice(0, 10) || '상대';
     let i = room.guests.findIndex(g => g.pid === m.from);
@@ -398,6 +400,7 @@ async function host(room, onJoin) {
     if (m.t === 'a' && m.v === room.st.v && E.act(room.st, i + 1, m.a)) return changed();
     if (m.t === 'a' || m.v !== room.st.v) push(); else net.send({ t: 'p', to: m.from, off: off() });
   }, () => {});
+  talk(room.pid, () => room.name);
   presence(off, null, subs);
 }
 async function guest(id, g) {
@@ -407,6 +410,7 @@ async function guest(id, g) {
   T.act = a => { want = { a, v }; ping(); };
   T.named = i => { store.set('name', g.name = T.names[i]); store.set(k, g); ping(); };
   net = await Net(id, g.pid, m => {
+    if (m.t === 'r') return Voice.got(m);
     if (m.to !== g.pid) return;
     if (m.t === 'full') return startMsg('이미 다 모여서 치고 있는 방이에요. 다른 창에서 열어 뒀다면 그 창을 닫고 잠시 기다려 주세요.');
     peerAt = Date.now(); off = m.off || [];
@@ -414,11 +418,39 @@ async function guest(id, g) {
     if (m.t !== 's' || !m.s) return;
     if (!m.s.money) return away('방을 만든 분이 게임 화면을 새로 고쳐야 해요');
     if (!got) { got = true; S.play('join'); enter(); }
-    T.names = m.names.map((n, i) => i === m.s.me ? g.name : String(n).slice(0, 16)); if (V && !running) bars(V); if (m.s.v === v) { if (want && V && !running) { want = null; refused(); } return; } // 같은 판이 되돌아오면 내 행동을 받지 않은 것
+    T.who = m.who || []; T.names = m.names.map((n, i) => i === m.s.me ? g.name : String(n).slice(0, 16)); if (V && !running) bars(V); if (m.s.v === v) { if (want && V && !running) { want = null; refused(); } return; } // 같은 판이 되돌아오면 내 행동을 받지 않은 것
     v = m.s.v; if (want && want.v !== v) want = null;
     render(m.s);
   }, up => { if (up) ping(); });
+  talk(g.pid, () => g.name);
   presence(() => Date.now() - peerAt > 12000 ? [0] : off.filter(i => V && i !== V.me), ping);
+}
+/* ---------- 음성채팅 ---------- */
+const voiceBtn = $('#voiceBtn'), kakao = /KAKAOTALK/i.test(navigator.userAgent);
+function talk(me, name) { Voice.bind({ send: m => net && net.send(m), me, name, allowed: id => T.who.includes(id) }); Voice.onchange(); }
+const others = () => T.who.map((id, i) => [id, i]).filter(([, i]) => V && i !== V.me && T.who[i] !== 'bot');
+let called = false;
+Voice.onchange = () => {
+  const call = !Voice.on && others().some(([id]) => Voice.state(id) === 'call');
+  voiceBtn.className = Voice.on && !Voice.muted ? 'on' : call ? 'call' : ''; voiceBtn.setAttribute('aria-label', !Voice.on ? '음성채팅 켜기' : Voice.muted ? '마이크 켜기' : '마이크 끄기');
+  if (call && !called) { S.play('join'); toast(nm(others().find(([id]) => Voice.state(id) === 'call')[1]) + ' 님이 음성채팅을 켰어요. 마이크 단추를 누르면 같이 말할 수 있어요.'); } called = call;
+  if (V && !running) bars(V); const s = $('#voiceState'); if (s) s.replaceWith(voiceState());
+};
+function toast(t) { document.querySelectorAll('.toast').forEach(x => x.remove()); const d = el('div', 'toast', t); d.setAttribute('role', 'status'); document.body.append(d); setTimeout(() => d.remove(), 5000); }
+async function voiceOn() {
+  S.unlock(); if (!Voice.can) return voiceNo('NotSupportedError');
+  try { await Voice.start(); toast(others().some(([id]) => Voice.state(id)) ? '마이크를 켰어요. 연결하는 중이에요.' : '마이크를 켰어요. 상대도 마이크 단추를 누르면 이어집니다.'); } catch (e) { voiceNo(e.name); }
+}
+function voiceNo(why) {
+  if (running) return void setTimeout(voiceNo, 300, why);
+  const t = why === 'NotFoundError' ? '마이크를 찾지 못했어요.' : why === 'NotReadableError' ? '다른 앱이 마이크를 쓰고 있어요. 통화를 끊고 다시 눌러 주세요.' : kakao ? '카카오톡 안에서는 마이크를 못 쓸 수 있어요. 이 화면의 메뉴에서 "다른 브라우저로 열기"를 눌러 사파리나 크롬으로 들어와 주세요. 같은 이름을 적으면 치던 자리로 돌아갑니다.' : '마이크가 막혀 있어요. 브라우저의 사이트 설정에서 이 주소의 마이크를 허용하고 다시 눌러 주세요.';
+  open([el('p', 'ttl', '마이크를 켤 수 없어요'), el('p', '', t), row(button('닫기', 'red', close))], true, false);
+}
+voiceBtn.onclick = () => { if (!Voice.on) return voiceOn(); Voice.mute(!Voice.muted); };
+function voiceState() {
+  const d = el('div'); d.id = 'voiceState';
+  if (Voice.on) d.append(el('p', '', others().map(([id, i]) => nm(i) + ': ' + { '': '아직 안 켬', call: '', try: '연결하는 중', fail: '잘 안 이어져요. 한쪽이 와이파이로 바꾸면 될 수 있어요', mute: '마이크 끔', on: '연결됨' }[Voice.state(id)]).join(', ')));
+  d.append(button(Voice.on ? '음성채팅 끄기' : '음성채팅 켜기', '', () => { if (Voice.on) Voice.stop(); else { close(); voiceOn(); } })); return d;
 }
 // who(): 지금 자리를 비운 사람들의 자리 번호
 function presence(who, ping, subs) {
@@ -469,7 +501,7 @@ function waiting(room) {
   room.rule ||= E.RULE;
   body.replaceChildren(who,
     button('초대 링크 보내기', 'red', async () => { S.unlock(); if (navigator.share) { try { return await navigator.share({ title: '맞고 한 판 치자', url }); } catch (e) { if (e.name === 'AbortError') return; } } copy(); }),
-    button('링크 복사', '', copy), msg, el('div', 'link', url), el('p', 'err', '링크를 보낸 뒤 이 화면으로 돌아와 주세요.'), button('처음으로', 'line', () => { net && net.close(); net = null; clearInterval(tick); peerAt = 0; home(); }));
+    button('링크 복사', '', copy), msg, el('div', 'link', url), el('p', 'err', '링크를 보낸 뒤 이 화면으로 돌아와 주세요.'), button('처음으로', 'line', () => { Voice.unbind(); voiceBtn.hidden = true; net && net.close(); net = null; clearInterval(tick); peerAt = 0; home(); }));
   const sub = button('빈자리는 프로그램이 치기', 'red');
   host(room, (here, fill) => { if (room.st || !here.length) return; who.textContent = `${here.join(', ')} 님이 들어왔어요. ${n - 1 - here.length}명 더 오면 시작합니다.`; sub.onclick = () => { S.unlock(); fill(); }; if (!sub.isConnected) who.after(sub); });
 }
@@ -494,7 +526,7 @@ const opt = Object.assign({ on: true, voice: true }, store.get('sound')); S.on =
 function sw(text, k) { const l = el('label', 'sw', text), i = Object.assign(el('input'), { type: 'checkbox', checked: S[k] }); i.onchange = () => { S[k] = i.checked; store.set('sound', { on: S.on, voice: S.voice }); S.unlock(); S.play('slap'); }; l.append(i); return l; }
 // 입력하는 대로 바로 바뀐다. 비우면 쓰던 이름을 그대로 둔다
 function rename(text, i) { const l = nameBox(text, T.names[i]); l.box.oninput = () => { const n = l.box.value.trim(); if (!n) return; T.names[i] = n; bars(V); T.named(i); }; return l; }
-$('#menuBtn').onclick = () => { if (running || !V) return; open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(i > 1 ? '연습 상대2 이름' : '연습 상대 이름', i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('닫기', 'line', close)), row(button('처음 화면으로', 'line', () => location.reload()))], true, false); };
+$('#menuBtn').onclick = () => { if (running || !V) return; open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(i > 1 ? '연습 상대2 이름' : '연습 상대 이름', i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), ...(net ? [voiceState()] : []), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('닫기', 'line', close)), row(button('처음 화면으로', 'line', () => location.reload()))], true, false); };
 const RULES = [
   ['점수가 나는 법', ['광 3장 3점(비광이 끼면 2점), 4장 4점, 5장 15점', '고도리(2월 · 4월 · 8월의 새) 5점', '홍단, 청단, 초단 각 3점', '열끗 5장, 띠 5장, 피 10장부터 1점이고 한 장 늘 때마다 1점씩', '9월 국진은 열끗인데 쌍피로 넘길 수 있음. 먹을 때 묻고, 나중에 "국진을 쌍피로"를 눌러도 됨. 넘기면 되돌릴 수 없고 상대가 피로 뺏어 갈 수 있음']],
   ['고와 스톱', ['7점이 되면 고나 스톱을 고릅니다', '고 한 번에 1점씩 더하고, 3고부터 2배, 4배, 8배', '고를 부른 뒤 점수가 더 나야 다시 고르거나 멈출 수 있습니다']],
@@ -502,6 +534,7 @@ const RULES = [
   ['피를 한 장 뺏는 경우', ['쪽: 낸 패를 뒤집은 패로 바로 먹음', '따닥: 같은 월 네 장을 한 번에 먹음', '싹쓸이: 바닥을 모두 비움', '폭탄: 손의 세 장과 바닥 한 장을 한꺼번에', '상대가 싼 뻑을 먹음(자기가 싼 것은 자뻑, 두 장)', '손에 든 마지막 패로는 쪽, 따닥, 싹쓸이를 해도 뺏지 않습니다']],
   ['2배가 되는 경우', ['흔들기, 폭탄: 한 번마다 2배', '피박: 이긴 쪽이 피로 점수를 냈고 진 쪽 피가 7장 이하', '광박: 이긴 쪽이 광으로 점수를 냈고 진 쪽에 광이 없음', '멍따: 열끗 7장 이상', '고박: 고를 부른 사람이 짐', '나가리 다음 판']],
   ['셋이 칠 때', ['7장씩 들고 바닥에 6장을 깝니다. 3점부터 날 수 있습니다', '진 두 사람이 각자 냅니다. 피박(피 5장 이하)과 광박은 걸린 사람만 2배', '고박: 고를 부르고 지면 2배가 아니라 다른 사람 몫까지 혼자 냅니다', '쪽, 따닥, 싹쓸이, 폭탄, 뻑 먹기는 두 사람에게서 한 장씩(자뻑은 두 장씩) 뺏습니다', '총통과 세 번 싸기는 3점으로 이깁니다', '한 사람이라도 돈이 떨어지면 끝납니다', '광팔이와 독박은 없습니다']],
+  ['음성채팅', ['아래 마이크 단추를 누르면 켜지고, 다시 누르면 내 마이크만 꺼집니다. 완전히 끄려면 메뉴의 "음성채팅 끄기"', '상대도 켜야 서로 들립니다. 말소리는 서버에 저장하지 않고 폰끼리 바로 주고받습니다', '둘 다 이동통신이면 안 이어질 수 있습니다. 한쪽이 와이파이를 쓰면 나아질 수 있습니다', '이어폰을 쓰면 게임 소리가 상대에게 덜 섞입니다']],
   ['프로그램이 대신 치기', ['셋이 칠 방에 한 사람만 들어왔으면 빈자리를 프로그램이 칠 수 있습니다. 늦게 온 사람은 그 자리에 앉습니다', '치다가 나간 사람이 있으면 방 만든 사람이 프로그램에게 맡길 수 있고, 돌아오면 다시 직접 칩니다']],
   ['그 밖에', ['처음에 같은 월 네 장을 들면 총통, 10점으로 바로 이김', '한 판에 세 번 싸면 10점으로 이김', '폭탄을 던진 뒤 두 번은 패를 내지 않고 뒤집기만 할 수 있습니다', '첫 판은 선을 무작위로 정하고, 다음부터 이긴 사람이 선', '보너스 피는 넣지 않았습니다']],
 ];
