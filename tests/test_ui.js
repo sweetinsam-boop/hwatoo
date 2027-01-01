@@ -1,27 +1,8 @@
 // 두 폰 크기 창이 초대 링크로 만나 맞고를 치는지: node tests/test_ui.js [real] [사진 폴더]
 // 기본은 시험용 중계 서버(npm i aedes ws), real이면 실제 공개 중계 서버를 쓴다.
-const http = require('http'), fs = require('fs'), path = require('path'), A = require('assert'), { chromium } = require('playwright');
-const real = process.argv.includes('real'), shots = process.argv.slice(2).find(a => a !== 'real'), root = path.join(__dirname, '..');
-const TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg' };
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
 (async () => {
-  const web = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split(/[?#]/)[0])); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[f.split('.').pop()] || 'text/plain' }); r.end(b); }); });
-  await new Promise(r => web.listen(0, r)); const url = `http://localhost:${web.address().port}/`;
-  let brokers = null, wss, kick = () => {};
-  if (!real) {
-    const { Aedes } = require('aedes'), ws = require('ws'), br = await Aedes.createBroker(), s = http.createServer();
-    wss = new ws.WebSocketServer({ server: s, handleProtocols: () => 'mqtt' }); wss.on('connection', c => br.handle(ws.createWebSocketStream(c)));
-    await new Promise(r => s.listen(0, r)); brokers = [`ws://localhost:${s.address().port}/`]; kick = () => wss.clients.forEach(c => c.terminate());
-  }
-  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), errs = [], heard = {};
-  const open = async (who, u, size = { width: 390, height: 720 }) => {
-    const c = await b.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' }), p = await c.newPage();
-    if (brokers) await p.addInitScript(x => { window.BROKERS = x; }, brokers);
-    p.on('websocket', w => w.on('framereceived', () => { heard[w.url()] = (heard[w.url()] || 0) + 1; }));
-    p.on('pageerror', e => errs.push(who + ' ' + e.stack)); p.on('requestfailed', r => errs.push(who + ' ' + r.url())); p.on('response', r => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
-    await p.goto(u); return p;
-  };
-  const shot = async (p, n) => { if (shots) await p.screenshot({ path: path.join(shots, n + '.png') }); };
+  const { open, shot, errs, heard, kick, url, real } = await rig(), shots = rig.shots;
   const X = await open('방장', url); await X.fill('input', '영한'); await shot(X, '1-첫화면');
   // 만들어 낸 소리마다 실제로 들을 만한 크기가 나오는지
   const loud = await X.evaluate(async () => { const o = {}; for (const n of Sound.names) o[n] = +(await Sound.render(n)).toFixed(2); return o; });
@@ -34,7 +15,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const t0 = Date.now(); for (const p of [X, Y]) await p.waitForSelector('#start', { state: 'hidden', timeout: 30000 }); console.log('만나기까지', Date.now() - t0, 'ms');
   A.equal(await X.textContent('#barOpp .nm'), '<b>지은', '이름은 글자 그대로');
   // 세 번째 사람은 막는다
-  const Z = await open('제삼자', link); await Z.fill('input', '남'); await Z.click('text=들어가서 치기'); await Z.waitForSelector('text=이미 두 사람이 치고', { timeout: 15000 }); await Z.context().close();
+  const Z = await open('제삼자', link); await Z.fill('input', '남'); await Z.click('text=들어가서 치기'); await Z.waitForSelector('text=이미 다 모여서', { timeout: 15000 }); await Z.context().close();
   // 치는 중에도 이름을 바꾸면 상대 화면까지 바뀐다
   const menu = async p => { for (let i = 0; i < 60; i++) { await p.click('#menuBtn', { timeout: 500 }).catch(() => {}); if (await p.$('#dlg[open] input')) return; await wait(250); } A.fail('메뉴가 안 열림'); };
   const rename = async (p, other, n) => { await menu(p); await p.fill('#dlg input[type=text]', n); await shot(p, '이름-바꾸기'); await p.click('#dlg >> text=닫기'); A.equal(await p.textContent('#barMe .nm'), n); await other.waitForFunction(n => document.querySelector('#barOpp .nm').textContent === n, n, { timeout: 15000 }); };

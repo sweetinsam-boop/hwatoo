@@ -1,7 +1,7 @@
 // 맞고 규칙 검사: node tests/test_rules.js
 const A = require('assert'), E = require('../engine.js');
 const blank = o => ({ game: 1, turn: 0, phase: 'play', floor: [], deck: [], ppeokBy: {}, carry: 1, rule: E.RULE, money: [10000, 10000], over: false, pend: null, res: null,
-  ready: [false, false], ev: [], evBase: 0, v: 1, ...o, p: [0, 1].map(i => ({ hand: [], cap: [], bomb: 0, go: 0, goAt: 0, shake: 0, ppeok: 0, ...(o.p || [])[i] })) });
+  ready: [false, false], ev: [], evBase: 0, v: 1, ...o, p: (o.p && o.p[2] ? [0, 1, 2] : [0, 1]).map(i => ({ hand: [], cap: [], bomb: 0, go: 0, goAt: 0, shake: 0, ppeok: 0, ...(o.p || [])[i] })) });
 const said = st => st.ev.filter(e => e.e === 'say').map(e => e.t);
 const id = (m, i) => (m - 1) * 4 + i;
 
@@ -49,31 +49,48 @@ const pi10 = [2, 3, 6, 7, 10, 11, 14, 15, 18, 19];
 s = blank({ p: [{ cap: pi10 }, { cap: [22, 23, 26, 27, 41, 42] }] }); A.equal(E.settle(s, 0).points, 2, '7장은 피박');
 s.p[1].cap.push(43); A.equal(E.settle(s, 0).points, 1, '8장은 면함');
 
+// 셋이 칠 때: 고박은 다른 사람 몫까지, 피박과 광박은 사람마다, 쪽은 모두에게서 한 장씩
+s = blank({ rule: { stake: 9000, per: 100, n: 3 }, money: [9000, 9000, 9000], p: [{ cap: [0, 8, 28] }, { cap: [2] }, { cap: [40] }] });
+let z = E.settle(s, 0); A.deepEqual(z.each.map(e => [e.p, e.points]), [[1, 6], [2, 3]]); A.equal(z.points, 9);
+s.p[1].go = s.p[2].go = 1; s.goer = [2, 1, 0]; z = E.settle(s, 0); A.deepEqual(z.each.map(e => [e.p, e.points, !!e.gobak]), [[1, 9, true], [2, 0, false]]);
+s = blank({ p: [{ cap: pi10 }, { cap: [22, 23, 26, 27, 41] }, { cap: [30, 31, 34, 35, 42, 43] }] }); A.deepEqual(E.settle(s, 0).each.map(e => e.points), [1, 1], '피 6장부터 면함');
+s.p[1].cap = [22, 23, 26, 27]; A.deepEqual(E.settle(s, 0).each.map(e => e.points), [2, 1], '5장까지 피박');
+s = blank({ turn: 2, p: [{ hand: [9, 10], cap: [6, 47] }, { hand: [13], cap: [7] }, { hand: [2, 20] }], floor: [30], deck: [14, 3] });
+A(E.act(s, 2, { t: 'play', card: 2 })); A.deepEqual(s.p[2].cap.sort(), [2, 3, 6, 7]); A.equal(s.turn, 0);
+
 // 봇끼리 많은 판: 48장이 항상 보존되고, 누구도 못 볼 것을 보지 않으며, 판이 끝난다
-const seen = {}; let st = null, draws = 0, overs = 0; const N = 4000;
-for (let g = 0; g < N; g++) {
-  const was = st; st = E.deal(st);
-  if (st.phase !== 'end') A.deepEqual(st.money, was && !was.over ? was.money : [10000, 10000]); if (was && was.over) A(st.carry === 1 || st.res);
-  for (let k = 0; st.phase !== 'end'; k++) {
-    A(k < 200);
-    const p = st.turn, v = E.view(st, p), a = E.bot(v);
-    A.equal(typeof v.p[1 - p].hand, 'number'); A.equal(typeof v.deck, 'number');
-    // 봇의 수에 무작위를 섞어 드문 상황도 지나가게 한다
-    if (a.t === 'play' && Math.random() < .5) { a.card = v.p[p].hand[Math.random() * v.p[p].hand.length | 0]; a.how = Math.random() < .5 ? E.special(v.p[p].hand, v.floor, a.card) : null; }
-    if (a.t === 'stop' && Math.random() < .5) a.t = 'go';
-    A(E.act(st, p, a), JSON.stringify(a));
-    const all = [...st.p[0].hand, ...st.p[1].hand, ...st.p[0].cap, ...st.p[1].cap, ...st.floor, ...st.deck];
-    A.equal(all.length, 48); A.equal(new Set(all).size, 48);
-    for (let m = 1; m <= 12; m++) A(st.floor.filter(c => E.mon(c) === m).length < 4);
+const sum = a => a.reduce((x, y) => x + y, 0);
+for (const n of [2, 3]) {
+  const seen = {}, rule = { stake: 10000, per: 100, n }; let st = null, draws = 0, overs = 0, gobak = 0; const N = 3000;
+  for (let g = 0; g < N; g++) {
+    const was = st; st = E.deal(st, rule); A.equal(st.p.length, n);
+    if (st.phase !== 'end') { A.deepEqual(st.money, was && !was.over ? was.money : Array(n).fill(10000)); A(st.p.every(P => P.hand.length === E.SEATS[n].hand) && st.floor.length === E.SEATS[n].floor); }
+    if (was && was.over) A(st.carry === 1 || st.res);
+    for (let k = 0; st.phase !== 'end'; k++) {
+      A(k < 200);
+      const p = st.turn, v = E.view(st, p), a = E.bot(v);
+      A(v.p.every((P, i) => i === p || typeof P.hand === 'number')); A.equal(typeof v.deck, 'number');
+      // 봇의 수에 무작위를 섞어 드문 상황도 지나가게 한다
+      if (a.t === 'play' && Math.random() < .5) { a.card = v.p[p].hand[Math.random() * v.p[p].hand.length | 0]; a.how = Math.random() < .5 ? E.special(v.p[p].hand, v.floor, a.card) : null; }
+      if (a.t === 'stop' && Math.random() < .5) a.t = 'go';
+      A(E.act(st, p, a), JSON.stringify(a));
+      const all = [...st.p.flatMap(P => [...P.hand, ...P.cap]), ...st.floor, ...st.deck];
+      A.equal(all.length, 48); A.equal(new Set(all).size, 48);
+      for (let m = 1; m <= 12; m++) A(st.floor.filter(c => E.mon(c) === m).length < 4);
+    }
+    A.equal(sum(st.money), n * 10000); A(st.money.every(x => x >= 0)); A.equal(st.over, st.money.includes(0)); if (st.over) overs++;
+    if (st.res.w >= 0) {
+      A.equal(st.res.each.length, n - 1); A.equal(st.res.points, sum(st.res.each.map(e => e.points))); if (st.res.each.some(e => e.gobak)) gobak++;
+      for (const e of st.res.each) A(e.owed === e.points * 100 && (st.money[e.p] ? e.pay === e.owed : e.pay <= e.owed));
+    }
+    for (const e of st.ev) { const t = e.t || e.e; seen[t] = (seen[t] || 0) + 1; }
+    if (st.res.w < 0) draws++; else A(st.res.points > 0);
+    // 마지막까지 간 나가리는 더미와 손패가 모두 비어야 한다
+    if (st.res.w < 0 && !st.ev.some(e => e.t === '총통')) A(st.p.every(P => !P.hand.length && !P.bomb) && !st.deck.length || st.ev.length === 2);
   }
-  A.equal(st.money[0] + st.money[1], 20000); A(st.money.every(x => x >= 0)); A.equal(st.over, st.money.includes(0)); if (st.over) overs++;
-  if (st.res.w >= 0) A(st.res.owed === st.res.points * 100 && (st.over ? st.res.pay <= st.res.owed : st.res.pay === st.res.owed));
-  for (const e of st.ev) { const t = e.t || e.e; seen[t] = (seen[t] || 0) + 1; }
-  if (st.res.w < 0) draws++; else A(st.res.points > 0);
-  // 마지막까지 간 나가리는 더미와 손패가 모두 비어야 한다
-  if (st.res.w < 0 && !st.ev.some(e => e.t === '총통')) A(st.p.every(P => !P.hand.length && !P.bomb) && !st.deck.length || st.ev.length === 2);
+  for (const t of ['쪽', '뻑', '자뻑', '따닥', '싹쓸이', '흔들기', 'bomb', '총통', 'go', 'stop']) A(seen[t], n + '명: ' + t + ' 상황이 한 번도 안 나옴');
+  A(overs > 0); if (n === 3) A(gobak > 0); console.log(n + '명 규칙 통과. ' + N + '판, 나가리 ' + draws + ', 판돈 소진 ' + overs + ', 대신 낸 고박 ' + gobak, JSON.stringify(seen));
 }
-for (const t of ['쪽', '뻑', '자뻑', '따닥', '싹쓸이', '흔들기', 'bomb', '총통', 'go', 'stop']) A(seen[t], t + ' 상황이 한 번도 안 나옴');
 { // 처음부터 다시: 둘 다 동의해야 하고, 묻는 동안에는 칠 수 없고, 돈과 배수가 처음으로 돌아간다
   let s; do s = E.deal(null); while (s.phase === 'end'); s.money = [3000, 17000]; s.carry = 4; const t = s.turn, mv = { t: 'play', card: s.p[t].hand[0] };
   A(E.act(s, 0, { t: 'reset' }) && !E.act(s, 0, { t: 'reset' }) && !E.act(s, t, mv) && s.reset === 0);
@@ -81,4 +98,7 @@ for (const t of ['쪽', '뻑', '자뻑', '따닥', '싹쓸이', '흔들기', 'bo
   A(E.act(s, 1, { t: 'reset' }) && E.act(s, 0, { t: 'reset' }) && s.ready[0] && s.ready[1]);
   const n = E.deal(s); A([0, 1].includes(n.turn) && n.reset === null && n.game === s.game + 1 && n.v > s.v); if (n.phase !== 'end') A.deepEqual([n.money, n.carry], [[10000, 10000], 1]);
 }
-A(overs > 0); console.log('규칙 통과. ' + N + '판, 나가리 ' + draws + ', 판돈 소진 ' + overs, seen);
+{ // 셋이면 셋 다 동의해야 한다
+  let s; do s = E.deal(null, { stake: 500, per: 1, n: 3 }); while (s.phase === 'end');
+  A(E.act(s, 2, { t: 'reset' }) && E.act(s, 0, { t: 'reset' }) && !E.act(s, 0, { t: 'reset' }) && !s.ready[0] && E.act(s, 1, { t: 'reset' }) && s.ready.every(Boolean)); A.equal(E.deal(s).p.length, 3);
+}
