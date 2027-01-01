@@ -10,7 +10,7 @@ const A = require('assert'), rig = require('./rig.js');
       Object.assign(s, { p: [P([34, 20, 24]), P([9, 10, 12])], floor: [32, 30], turn: 0, phase: 'play', pend: null, res: null, over: false, v: 5000, ev: [], evBase: 5000 });
       s.p[0].cap = [5, 6]; s.p[1].cap = [0, 1]; s.deck = [...Array(48).keys()].filter(c => ![34, 20, 24, 9, 10, 12, 32, 30, 5, 6, 0, 1, 45].includes(c)).concat(45); localStorage[k] = JSON.stringify(r);
     });
-    await X.reload(); await X.click('text=방 다시 열기');
+    await X.reload();
   };
   const play = async () => { await X.waitForSelector('.card[data-c="34"][tabindex="0"]'); await rig.wait(600); const b = await X.locator('.card[data-c="34"]').boundingBox(); await X.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await X.mouse.down(); await rig.wait(200); await X.mouse.up(); };
   await put(); await play();

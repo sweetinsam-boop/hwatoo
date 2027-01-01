@@ -32,9 +32,10 @@ window.Net = async function (secret, me, onMsg, onLink) {
     let buf = new Uint8Array(0), ws;
     try { ws = l.ws = new WebSocket(l.url, 'mqtt'); } catch { return; }
     ws.binaryType = 'arraybuffer';
-    const kill = setTimeout(() => ws.close(), 10000);
+    const kill = setTimeout(() => l.ws === ws && again(l), 10000); l.heard = Date.now();
     ws.onopen = () => ws.send(packet(0x10, [...str('MQTT'), 4, 2, 0, 60, ...str('dm' + hex(crypto.getRandomValues(new Uint8Array(8))))]));
     ws.onmessage = e => {
+      if (l.ws !== ws) return; l.heard = Date.now();
       const add = new Uint8Array(e.data), j = new Uint8Array(buf.length + add.length);
       j.set(buf); j.set(add, buf.length); buf = j;
       for (;;) {
@@ -54,9 +55,11 @@ window.Net = async function (secret, me, onMsg, onLink) {
     };
   }
   for (const url of BROKERS) { const l = { url, wait: 1000, up: false }; links.push(l); connect(l); }
-  const beat = setInterval(() => { for (const l of links) if (l.up) l.ws.send(packet(0xc0, [])); }, 30000);
+  const again = l => { clearTimeout(l.timer); const old = l.ws; l.ws = null; l.up = false; if (old) old.close(); onLink(online()); l.timer = setTimeout(() => connect(l), l.wait); l.wait = Math.min(l.wait * 2, 30000); };
+  // 통신망이 바뀌면 소켓이 알림 없이 죽는다. 자주 안부를 묻고 답이 없으면 버리고 새로 붙는다
+  const beat = setInterval(() => { for (const l of links) if (l.up) { if (Date.now() - l.heard > 25000) again(l); else if (l.ws.readyState === 1) l.ws.send(packet(0xc0, [])); } }, 10000);
   // 다른 앱에 다녀오면 소켓이 조용히 죽어 있을 수 있어 새로 붙는다
-  const wake = () => { if (document.hidden) return; for (const l of links) { clearTimeout(l.timer); const old = l.ws; l.ws = null; l.up = false; l.wait = 1000; if (old) old.close(); connect(l); } };
+  const wake = () => { if (document.hidden) return; for (const l of links) { l.wait = 0; again(l); l.wait = 1000; } };
   let hid = 0;
   const vis = () => { if (document.hidden) hid = Date.now(); else if (Date.now() - hid > 5000) wake(); };
   document.addEventListener('visibilitychange', vis); window.addEventListener('online', wake);
