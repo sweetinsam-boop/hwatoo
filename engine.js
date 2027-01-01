@@ -80,7 +80,7 @@ function rnd(n) { // 치우침 없는 0..n-1
   return a[0] % n;
 }
 const count = (cs, m) => cs.filter(c => mon(c) === m).length;
-// rule: {stake: 각자 시작 판돈, per: 1점에 얼마, n: 사람 수(없으면 2)}. 판돈이 바닥난 뒤에는 둘 다 처음 판돈으로 돌아간다
+// rule: {stake: 각자 시작 판돈, per: 1점에 얼마, n: 사람 수(없으면 2), debt: 돈이 떨어져도 마이너스로 계속}. 판돈이 바닥난 뒤에는 둘 다 처음 판돈으로 돌아간다
 const MAX = 1e8; // 판돈 한도
 const RULE = { stake: 10000, per: 100 };
 function deal(prev, rule = prev ? prev.rule : RULE, rand = rnd) {
@@ -114,12 +114,12 @@ function sudden(st, w, why) { // 패와 상관없이 정해진 점수로 바로 
   finish(st, w, { base, lines: [[why, base]], mult: st.carry > 1 ? [['지난 판 나가리', st.carry]] : [], each, points: each.length * base * st.carry });
 }
 function finish(st, w, r) {
-  for (const e of r.each) { // 가진 돈까지만 잃는다
-    e.owed = e.points * st.rule.per; e.pay = Math.min(e.owed, st.money[e.p]);
+  for (const e of r.each) { // 마이너스로 치지 않으면 가진 돈까지만 잃는다
+    e.owed = e.points * st.rule.per; e.pay = st.rule.debt ? e.owed : Math.min(e.owed, st.money[e.p]);
   }
   const sum = k => r.each.reduce((a, e) => a + e[k], 0);
   st.phase = 'end'; st.res = { w, ...r, owed: sum('owed'), pay: sum('pay') };
-  st.money = st.money.map((x, i) => i === w ? x + st.res.pay : x - r.each.find(e => e.p === i).pay); st.over = st.money.includes(0);
+  st.money = st.money.map((x, i) => i === w ? x + st.res.pay : x - r.each.find(e => e.p === i).pay); st.over = !st.rule.debt && st.money.includes(0);
   st.first = w; st.carry = 1;
   say(st, { e: 'end' });
 }
@@ -201,12 +201,16 @@ function act(st, p, a) {
   if (a.t === 'reset') {
     if (st.reset != null && st.yes.includes(p)) return false;
     if (st.reset == null) { // 묻는 사람이 새 판돈을 함께 정할 수 있다
+      if (a.debt && !st.over) return false; // 파산한 자리에서 마이너스로 이어 치자고 묻기
       const r = a.rule, ok = x => Number.isInteger(x) && x > 0 && x <= MAX;
       if (r && !(ok(r.stake) && ok(r.per) && r.per <= r.stake)) return false;
-      st.reset = p; st.yes = []; st.newRule = r ? { ...st.rule, stake: r.stake, per: r.per } : st.rule;
+      st.reset = p; st.yes = []; st.newRule = r ? { ...st.rule, stake: r.stake, per: r.per, debt: !!r.debt } : st.rule; st.owe = !!a.debt;
     }
     st.yes.push(p);
-    if (st.yes.length === st.p.length) { st.over = true; st.rule = st.newRule || st.rule; st.ready = st.p.map(() => true); st.first = rnd(st.p.length); }
+    if (st.yes.length === st.p.length && st.owe) { // 못 낸 돈까지 마저 내고 다음 판으로
+      st.rule = { ...st.rule, debt: true }; st.over = false; st.ready = st.p.map(() => true);
+      for (const e of st.res.each) { st.money[e.p] -= e.owed - e.pay; st.money[st.res.w] += e.owed - e.pay; }
+    } else if (st.yes.length === st.p.length) { st.over = true; st.rule = st.newRule || st.rule; st.ready = st.p.map(() => true); st.first = rnd(st.p.length); }
     st.v++; return true;
   }
   if (a.t === 'noreset') { if (st.reset == null) return false; st.reset = null; st.v++; return true; }
