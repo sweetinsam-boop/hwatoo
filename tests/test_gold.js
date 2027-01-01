@@ -13,12 +13,24 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     });
     for (const t = Date.now() + 35000; Date.now() < t;) {
       const d = await p.evaluate(() => { const d = document.querySelector('#dlg'); if (d.open) return { n: [...d.querySelectorAll('button:not(:disabled)')].length }; const c = [...document.querySelectorAll('.card[tabindex="0"]')]; if (!c.length) return { pass: !document.querySelector('#passBtn').hidden }; const r = c[Math.random() * c.length | 0].getBoundingClientRect(); return { at: [r.x + r.width / 2, r.y + r.height / 2] }; });
-      if (d.n) await p.locator('#dlg button:not(:disabled)').first().click({ timeout: 1000 }).catch(() => {});
+      if (d.n) await p.locator('#dlg button:not(:disabled)', { hasNotText: '나가기' }).first().click({ timeout: 1000 }).catch(() => {});
       else if (d.at) { await p.mouse.move(...d.at); await p.mouse.down(); await wait(20); await p.mouse.up(); } else if (d.pass) await p.click('#passBtn', { timeout: 500 }).catch(() => {});
       await wait(60);
     }
     return p.evaluate(() => ({ seen, bad }));
   };
+  { // 소리가 멈추면 아무 데나 누를 때 되살아난다. 켜져 있다면서 시계가 멈춘 것도 새로 만든다
+    const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기'); await p.waitForFunction(() => Sound.ac && Sound.ac.state === 'running');
+    await p.evaluate(() => Sound.ac.suspend()); A.equal(await p.evaluate(() => Sound.ac.state), 'suspended'); await p.mouse.click(5, 300); await p.waitForFunction(() => Sound.ac.state === 'running', null, { timeout: 3000 });
+    await p.evaluate(() => { window.was = Sound.ac; Object.defineProperty(was, 'currentTime', { value: 7 }); }); for (let i = 0; i < 2; i++) { await rig.wait(500); await p.mouse.click(5, 300); } await p.waitForFunction(() => Sound.ac !== was && Sound.ac.state === 'running' && was.state === 'closed', null, { timeout: 3000 });
+    const now = await p.evaluateHandle(() => Sound.ac); for (let i = 0; i < 3; i++) { await rig.wait(450); await p.mouse.click(5, 300); } A(await p.evaluate(x => x === Sound.ac, now), '멀쩡한 소리를 새로 만듦'); await p.context().close();
+  }
+  { // 크게 나오는 패에 앞서 낸 패의 그림이 비치지 않게, 패마다 따로 둔 그림을 이미 풀린 채로 보여 준다
+    const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기');
+    await p.evaluate(() => { window.seenBig = []; window.reused = 0; const f = document.querySelector('#fly'); new MutationObserver(l => l.forEach(m => m.type === 'attributes' ? reused++ : m.addedNodes.forEach(n => n.tagName === 'IMG' && seenBig.push(n.complete && n.naturalWidth > 0)))).observe(f, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] }); });
+    await p.waitForSelector('.card[tabindex="0"]', { timeout: 30000 }); await p.focus('.card[tabindex="0"]'); await p.keyboard.press('Enter'); await p.click('text=그냥 내기', { timeout: 800 }).catch(() => {}); /* 같은 월 세 장이면 묻는다 */ await p.waitForFunction(() => seenBig.length > 1 || reused > 1, null, { timeout: 15000 });
+    A.deepEqual(await p.evaluate(() => [reused, seenBig.every(Boolean)]), [0, true], '큰 패의 그림을 돌려 씀'); await p.context().close();
+  }
   { // 손패에 초점이 가도 테두리가 보이지 않고, 글쇠로 옮겨 다닐 때만 보인다
     const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기'); await p.waitForSelector('.card[tabindex="0"]', { timeout: 30000 });
     const line = () => p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle + ' ' + document.activeElement.className); await p.keyboard.press('a'); await p.focus('.card[tabindex="0"]'); A.match(await line(), /^none card/); await p.keyboard.press('Tab'); A.match(await line(), /^solid card/); await p.mouse.click(5, 300); A.ok(!(await p.evaluate(() => document.documentElement.classList.contains('keys')))); await p.context().close();

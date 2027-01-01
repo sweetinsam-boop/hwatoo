@@ -109,7 +109,9 @@ const tf = (r, rot = 0) => `translate(${r.x}px,${r.y}px) scale(${r.k}) rotate(${
 const BIG = () => ({ x: G.bx, y: G.by, k: 1 });
 const anim = (n, fr, o) => { const a = n.animate(fr, { fill: 'forwards', ...o, duration: document.hidden ? 1 : calm ? o.duration * .5 : o.duration }); return Promise.race([a.finished.catch(() => {}), sleep(o.duration + 120)]); };
 let bigCard = null;
-function bigFace(c) { fly.querySelector('img').src = src(c); bigCard = c; }
+// 한 그림의 주소를 바꿔 쓰면 새 그림이 풀릴 때까지 앞서 낸 패가 보인다(사파리). 패마다 그림을 따로 두고 미리 풀어 둔다
+const faces = E.CARD.map(d => { const m = Object.assign(new Image(), { src: src(d.id), alt: '' }); m.decode().catch(() => {}); return m; });
+function bigFace(c) { fly.querySelector('img').replaceWith(faces[c]); bigCard = c; }
 function bigShow(c, from, turn) { // 작은 패가 눈앞으로 커지며 다가온다
   bigFace(c); fly.style.visibility = 'visible'; $('#veil').classList.add('on');
   if (turn) anim(fly.firstElementChild, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: .25 }, { transform: 'rotateY(0)' }], { duration: 320, easing: 'ease-out' });
@@ -254,6 +256,7 @@ function ask() {
   if (sent) return waitHint(); // 답을 기다리는 동안 듣지 않는 버튼을 보이지 않는다
   if (moveNow(v)) return;
   if (v.reset != null) return resetWait(v);
+  if (swap()) return;
   if (asking && v.over) asking = 0; // 파산 화면에서 거절되면 그 화면으로 돌아간다
   if (asking) { const same = asking === v.game; asking = 0; if (same) return open([el('p', '', (v.p.length > 2 ? '이어서 치자는 사람이 있어요.' : opp + ' 님이 이어서 치자고 했어요.')), row(button('닫기', 'red', close))], true, false); }
   if (v.phase === 'pick' && my) {
@@ -299,7 +302,7 @@ function result(v) {
   kids.push(el('p', '', v.over ? `${all.join(', ')} 판돈이 다 떨어져 여기서 끝났어요.` : '남은 돈  ' + [v.me, ...foes(v)].map(i => `${i === v.me ? '나' : nm(i)} ${won(v.money[i])}`).join(', ')));
   const next = v.over ? `${won(v.rule.stake)}씩 들고 다시 시작` : '다음 판', ok = foes(v).filter(i => v.ready[i]).length, wait = (three ? foes(v).filter(i => !v.ready[i]).map(nm).join(', ') : opp) + ' 님을 기다리는 중';
   const b = button(v.ready[v.me] ? wait : next + (ok ? three ? ` (${ok}명 준비됨)` : ' (상대 준비됨)' : ''), 'red', () => { b.disabled = true; b.textContent = wait; send({ t: 'next' }); });
-  b.disabled = v.ready[v.me]; kids.push(row(b)); if (v.over) kids.push(row(button('마이너스로 이어서 치기', '', () => send({ t: 'reset', debt: true })))); kids.push(row(button('판돈까지 새로 시작', 'line', resetAsk))); open(kids, true);
+  b.disabled = v.ready[v.me]; kids.push(row(b)); if (v.over) kids.push(row(button('마이너스로 이어서 치기', '', () => send({ t: 'reset', debt: true })))); kids.push(row(button('판돈까지 새로 시작', 'line', resetAsk), button('게임 나가기', 'line', leave))); open(kids, true);
 }
 
 /* ---------- 패 고르기: 누르면 크게, 옆으로 쓸면 다른 패, 떼면 냄 ---------- */
@@ -492,6 +495,38 @@ function presence(who, ping, subs) {
   }, 3000);
 }
 
+// 나가도 방은 폰에 남아 다시 들어올 수 있다
+function leave() {
+  const mine = net && store.get('room:' + location.hash.slice(1));
+  open([el('p', 'ttl', '게임에서 나갈까요?'), el('p', '', !net ? '연습하던 판은 사라집니다.' : mine ? '방을 만든 분이 나가면 모두 멈춥니다. 첫 화면의 "이어서 치기"로 돌아오면 이어집니다.' : '내 차례에서 멈춥니다. 초대 링크를 다시 열면 치던 자리로 돌아옵니다.'),
+    row(button('계속 치기', 'line', close), button('나가기', 'red', () => { Voice.unbind(); if (net) net.close(); location.replace(location.pathname); }))], true, false);
+}
+/* ---------- 새 버전으로 저절로 바꾸기 ---------- */
+// 1분마다 배포된 첫 화면의 ?v=를 보고, 더 새것이면 판과 판 사이에 다시 연다. 방과 판은 폰에 저장돼 있어 그대로 이어진다
+const verOf = t => +(/app\.js\?v=(\d+)/.exec(t) || [])[1] || 0, VER = verOf([...document.scripts].map(s => s.src).join()); let newer = 0;
+async function look() {
+  if (document.hidden) return;
+  try { const r = await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) newer = Math.max(newer, verOf(await r.text())); } catch { /* 연결이 없으면 다음에 */ }
+  if (!running) swap();
+}
+function swap() {
+  if (newer <= VER || sessionStorage.tried === String(newer)) return false; // 같은 버전으로는 한 번만 바꿔 본다
+  const v = V, between = v && net && !sent && v.reset == null && (v.phase === 'end' ? v.ready[v.me] : !dlg.open && v.p.every(P => (P.hand.length ?? P.hand) === E.SEATS[v.p.length].hand));
+  if (v ? !between : net || document.activeElement.matches('input')) return false;
+  sessionStorage.tried = newer; if (v) sessionStorage.resume = JSON.stringify({ id: location.hash.slice(1), voice: Voice.on, muted: Voice.muted, deaf: Voice.deaf });
+  location.replace(location.pathname + '?v=' + newer + location.hash); return true; // 주소를 다르게 해야 남아 있던 옛 첫 화면이 안 나온다
+}
+setInterval(look, 60000); document.addEventListener('visibilitychange', look);
+// 바뀐 뒤 치던 자리로 바로 돌아간다. 마이크는 브라우저가 허락하면 다시 켜고, 아니면 눌러 달라고 한다
+function resume(id) {
+  let r; try { r = JSON.parse(sessionStorage.resume); } catch { /* 저절로 바뀐 것이 아님 */ } delete sessionStorage.resume; if (!r || r.id !== id) return false;
+  const room = store.get('room:' + id), g = store.get('guest:' + id); if (!room && !g) return false;
+  if (room) waiting(room); else { startMsg('새 버전으로 바꾸고 이어서 들어가는 중이에요.'); guest(id, g); }
+  const t = setInterval(async () => { if (!V || running) return; clearInterval(t); toast('새 버전으로 바뀌었어요.'); if (!r.voice) return;
+    try { await Voice.start(); if (r.muted) Voice.mute(true); if (r.deaf) Voice.hush(true); } catch { toast('새 버전으로 바뀌었어요. 마이크 단추를 다시 눌러 주세요.'); } }, 300);
+  return true;
+}
+
 /* ---------- 첫 화면 ---------- */
 const body = $('#startBody'), myName = () => (store.get('name') || '');
 $('.fan').append(...[0, 8, 28, 40, 44].map((c, i) => { const m = Object.assign(new Image(), { src: src(c), alt: '' }); m.style.setProperty('--i', i); return m; }));
@@ -560,7 +595,7 @@ function volume(text, o) { // 음량 막대
 function sw(text, k) { const l = el('label', 'sw', text), i = Object.assign(el('input'), { type: 'checkbox', checked: S[k] }); i.onchange = () => { S[k] = i.checked; keepSound(); S.unlock(); S.play('slap'); }; l.append(i); return l; }
 // 입력하는 대로 바로 바뀐다. 비우면 쓰던 이름을 그대로 둔다
 function rename(text, i) { const l = nameBox(text, T.names[i]); l.box.oninput = () => { const n = l.box.value.trim(); if (!n) return; T.names[i] = n; bars(V); T.named(i); }; return l; }
-$('#menuBtn').onclick = () => { if (running || !V) return; open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(`연습 상대${i > 1 ? i : ''} 이름`, i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), volume('효과음 크기', S), ...(net ? [volume('상대 목소리 크기', Voice), voiceState()] : []), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('닫기', 'line', close)), row(button('처음 화면으로', 'line', () => location.reload()))], true, false); };
+$('#menuBtn').onclick = () => { if (running || !V) return; open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(`연습 상대${i > 1 ? i : ''} 이름`, i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), volume('효과음 크기', S), ...(net ? [volume('상대 목소리 크기', Voice), voiceState()] : []), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('게임 나가기', 'line', leave), button('닫기', 'red', close))], true, false); };
 const RULES = [
   ['점수가 나는 법', ['광 3장 3점(비광이 끼면 2점), 4장 4점, 5장 15점', '고도리(2월 · 4월 · 8월의 새) 5점', '홍단, 청단, 초단 각 3점', '열끗 5장, 띠 5장, 피 10장부터 1점이고 한 장 늘 때마다 1점씩', '9월 국진은 열끗인데 쌍피로 넘길 수 있음. 먹을 때 묻고, 나중에 "국진을 쌍피로"를 눌러도 됨. 넘기면 되돌릴 수 없고 상대가 피로 뺏어 갈 수 있음']],
   ['고와 스톱', ['7점이 되면 고나 스톱을 고릅니다', '고 한 번에 1점씩 더하고, 3고부터 2배, 4배, 8배', '고를 부른 뒤 점수가 더 나야 다시 고르거나 멈출 수 있습니다']],
@@ -580,6 +615,7 @@ function rules() {
   open([d, row(button('닫기', 'red', close))], false, false);
 }
 measure();
-const id = location.hash.slice(1); if (/^[a-z2-9]{16}$/.test(id)) join(id); else home();
+if (/^\?v=\d+$/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); // 초대 링크에 남지 않게
+const id = location.hash.slice(1); if (!/^[a-z2-9]{16}$/.test(id)) home(); else if (!resume(id)) join(id);
 addEventListener('hashchange', () => location.reload());
 })();

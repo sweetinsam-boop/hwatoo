@@ -36,7 +36,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
       if (s.b && s.b.length) {
         if (!asked[s.d]) { asked[s.d] = 1; await shot(p, '대화-' + s.d.slice(0, 8).replace(/\W/g, x => x === ' ' ? '_' : x)); }
         if (s.b.some(x => x.startsWith('다음 판') || x.includes('다시 시작'))) { ends++; if (s.b[0].includes('다시 시작')) { over++; A(/다 땄다|판돈 소진/.test(s.d)); const m = await p.$$eval('.bar .sc small', x => x.map(y => y.textContent).sort()); A.deepEqual(m, ['0원', '17,776원']); } console.log(names[i], s.d, '/ 판', ends); if (ends === 1) { await shot(p, '결과-' + names[i]); } }
-        await p.locator('#dlg button:not(:disabled)', { hasNotText: /마이너스|판돈까지/ }).first().click({ timeout: 2000 }).catch(() => {});
+        await p.locator('#dlg button:not(:disabled)', { hasNotText: /마이너스|판돈까지|나가기/ }).first().click({ timeout: 2000 }).catch(() => {});
       } else if (s.t && s.t.length) {
         const c = s.t.find(x => x[2]) || s.t[0]; plays++; if (plays === 7) { await wait(400); await shot(p, '평상시'); }
         await p.mouse.move(c[0], c[1]); await p.mouse.down(); await wait(plays < 6 ? 260 : 20);
