@@ -18,6 +18,8 @@ module.exports = async (opt = {}) => {
     if (brokers) await p.addInitScript(x => { window.BROKERS = x; }, brokers);
     p.on('websocket', w => w.on('framereceived', () => { heard[w.url()] = (heard[w.url()] || 0) + 1; }));
     p.on('pageerror', e => errs.push(who + ' ' + e.stack)); p.on('requestfailed', r => errs.push(who + ' ' + r.url())); p.on('response', r => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
+    // 처음부터 총통(100판에 3판쯤)이면 결과 창이 떠서 시험 순서가 어긋난다. 총통은 test_rules.js가 본다
+    await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const d = Engine.deal; Engine.deal = (...a) => { let s; do s = d(...a); while (s.phase === 'end'); return s; }; }));
     await p.goto(u); return p;
   };
   const shot = async (p, n) => { if (shots) await p.screenshot({ path: path.join(shots, n + '.png') }); };
