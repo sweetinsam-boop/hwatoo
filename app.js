@@ -52,16 +52,16 @@ function spots(floor) {
 }
 const ORDER = { 광: 0, 열: 1, 띠: 2, 피: 3 };
 function layout(v, still) {
-  const shown = new Set(); spots(v.floor);
-  const use = (c, x, y, w, z) => { shown.add(c); cards[c].classList.toggle('still', !!still); put(c, x, y, w, z); cards[c].classList.remove('hid'); };
+  const shown = new Set(); let where = 'floor'; spots(v.floor);
+  const use = (c, x, y, w, z) => { shown.add(c); cards[c].classList.toggle('still', !!still); put(c, x, y, w, z); cards[c].classList.remove('hid'); cards[c].dataset.where = where; };
   const by = {};
   for (const c of v.floor) { const m = E.mon(c), k = by[m] = (by[m] ?? -1) + 1, [x, y] = cell(spot[m]); use(c, x + k * G.fw * .3 - G.fw * .12, y + k * 3, G.fw, 10 + k); }
-  v.p[v.me].hand.forEach((c, i, a) => { // 두 줄
+  where = 'hand'; v.p[v.me].hand.forEach((c, i, a) => { // 두 줄
     const two = G.rows > 1 && a.length > 5, top = Math.ceil(a.length / 2), row = two && i >= top ? 1 : 0, n = two ? (row ? a.length - top : top) : a.length, j = row ? i - top : i;
     const step = Math.min(G.hw + 8, (G.W - G.hw - 12) / Math.max(n - 1, 1)), x0 = (G.W - step * (n - 1) - G.hw) / 2;
     use(c, x0 + j * step, G.handY + (two ? row : G.rows > 1 ? .5 : 0) * (G.hh + 4), G.hw, 30 + i);
   });
-  let mv = false;
+  let mv = false; where = 'cap';
   cnts.forEach((a, k) => a.forEach(n => { n.hidden = true; }));
   for (let who = 0; who < v.p.length; who++) {
     const side = slot(v, who); if (side < 0 || side > 2) continue;
@@ -196,7 +196,7 @@ async function showEvent(v, e) {
   redo(v, e);
 }
 let seen = null, queued = null, running = false; // seen: 어디까지 보여 줬는지
-async function render(v) { queued = v; if (running) return; running = true;
+async function render(v) { queued = v; if (running) return; running = true; noGlow();
   try {
     while (queued) {
       const t = queued; queued = null; close();
@@ -221,7 +221,8 @@ function close() { if (dlg.open) dlg.close(); }
 dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('close', () => { if (!locked) { locked = true; if (!running) ask(); } });
 const row = (...b) => { const r = el('div', 'row'); r.append(...b); return r; };
-function send(a) { if (sent) return; sent = a; close(); T.act(a); }
+const noGlow = () => cards.forEach(b => b.classList.remove('can')); // 금테는 ask()가 내 차례에만 다시 두른다
+function send(a) { if (sent) return; sent = a; noGlow(); close(); T.act(a); }
 // 판돈까지 새로 시작: 상대가 동의해야 한다
 let asking = 0; // 내가 다시 시작을 물은 판 번호
 const fresh = r => `각자 ${won(r.stake)}씩, 1점에 ${won(r.per)}, 돈이 떨어지면 ${r.debt ? '마이너스로 계속' : '끝'}. 이렇게 새로 시작`;

@@ -1,0 +1,23 @@
+// 금테(.can)는 바닥에 같은 월이 있는 내 손패에만, 내가 낼 수 있을 때만 둘러야 한다: node tests/test_gold.js
+const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
+(async () => {
+  const { open, errs, url } = await rig({ reducedMotion: 'reduce' });
+  const run = async k => {
+    const p = await open('나', url); await p.fill('input', '나'); if (k % 2) await p.click('text=셋이 고스톱'); await p.click('text=마이너스로 계속'); await p.click('text=혼자 연습하기');
+    await p.evaluate(() => { // 그려질 때마다 화면에 보이는 것만으로 검사한다
+      window.bad = {}; window.seen = 0; const mon = c => c.dataset.c >> 2;
+      const look = () => {
+        const vis = [...document.querySelectorAll('.card:not(.hid)')], mine = document.querySelector('#barMe').classList.contains('on');
+        for (const c of document.querySelectorAll('.card.can')) { seen++; const mate = vis.some(x => x !== c && mon(x) === mon(c) && x.dataset.where === 'floor'); const why = !mine ? '내 차례가 아님' : c.dataset.where !== 'hand' ? '손패가 아님' : !mate ? '바닥에 짝이 없음' : ''; if (why) bad[why] = [(bad[why] || [0])[0] + 1, c.dataset.c]; }
+        requestAnimationFrame(look); }; look();
+    });
+    for (const t = Date.now() + 35000; Date.now() < t;) {
+      const d = await p.evaluate(() => { const d = document.querySelector('#dlg'); if (d.open) return { n: [...d.querySelectorAll('button:not(:disabled)')].length }; const c = [...document.querySelectorAll('.card[tabindex="0"]')]; if (!c.length) return { pass: !document.querySelector('#passBtn').hidden }; const r = c[Math.random() * c.length | 0].getBoundingClientRect(); return { at: [r.x + r.width / 2, r.y + r.height / 2] }; });
+      if (d.n) await p.locator('#dlg button:not(:disabled)').first().click({ timeout: 1000 }).catch(() => {});
+      else if (d.at) { await p.mouse.move(...d.at); await p.mouse.down(); await wait(20); await p.mouse.up(); } else if (d.pass) await p.click('#passBtn', { timeout: 500 }).catch(() => {});
+      await wait(60);
+    }
+    return p.evaluate(() => ({ seen, bad }));
+  };
+  const r = await Promise.all([0, 1, 2].map(run)); console.log(JSON.stringify(r)); A(r.every(x => x.seen > 10)); A.deepEqual(r.map(x => x.bad), [{}, {}, {}], '금테가 잘못 남음'); A.deepEqual(errs, []); console.log('금테 통과'); process.exit(0);
+})().catch(e => { console.error(e.message); process.exit(1); });
