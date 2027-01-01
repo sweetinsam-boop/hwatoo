@@ -23,6 +23,16 @@ const A = require('assert'), rig = require('./rig.js');
     await rig.wait(2500); const s = await st();
     console.log(who ? '손님' : '방장', key, kuk ? '국진' : '', trouble || '', s.phase, s.p[who].go); A(key === '고' ? s.p[who].go === 2 && s.turn === 1 - who : s.phase === 'end'); await X.context().close(); await Y.context().close();
   };
-  const all = await Promise.allSettled([...[0, 1].flatMap(w => ['고', '스톱'].map(k => run(w, k, k === '고'))), run(0, '고', false, '거절'), run(1, '스톱', false, '거절'), run(1, '고', false, '끊김')]);
+  // 나가기: 메뉴에서 나가 첫 화면으로 가고, 방장은 "이어서 치기"로, 손님은 링크로 돌아온다
+  const exit = async () => {
+    const X = await open('방장', url); await X.fill('input', '영한'); await X.click('text=둘이 칠 방 만들기'); const link = await X.textContent('.link'), Y = await open('손님', link); await Y.fill('input', '지은'); await Y.click('text=들어가서 치기');
+    const menu = async p => { for (let i = 0; i < 40 && !(await p.$('#dlg[open] >> text=게임 나가기')); i++) { await p.click('#menuBtn', { timeout: 300 }).catch(() => {}); await rig.wait(150); } };
+    for (const p of [Y, X]) { await p.waitForSelector('#start', { state: 'hidden' }); await menu(p); if (p === X) await shot(p, '나가기-메뉴'); await p.click('text=게임 나가기'); await p.click('text=계속 치기'); await p.waitForSelector('#dlg[open]', { state: 'detached' }).catch(() => {}); await menu(p); await p.click('text=게임 나가기'); if (p === X) await shot(p, '나가기'); await p.click('#dlg button:text-is("나가기")'); await p.waitForSelector('text=혼자 연습하기'); A.equal(await p.evaluate(() => location.hash), ''); }
+    await X.click('text=님과 이어서 치기'); await Y.goto(link); await Y.click('text=들어가서 치기'); for (const p of [X, Y]) await p.waitForSelector('#start', { state: 'hidden', timeout: 15000 });
+    // 판이 끝난 화면에서도 나갈 수 있다. "계속 치기"를 누르면 결과로 돌아온다
+    await X.evaluate(() => { const k = 'matgo:room:' + location.hash.slice(1), r = JSON.parse(localStorage[k]); Object.assign(r.st, { phase: 'end', pend: null, res: { w: -1 }, first: 0, v: 9000, ev: [], ready: [false, false] }); localStorage[k] = JSON.stringify(r); }); await X.reload(); await X.click('text=방 다시 열기');
+    await X.waitForSelector('#dlg >> text=나가리', { timeout: 15000 }); await shot(X, '나가기-결과'); await X.click('text=게임 나가기'); await X.click('text=계속 치기'); await X.waitForSelector('#dlg >> text=나가리'); console.log('나가기 됨');
+  };
+  const all = await Promise.allSettled([exit(), ...[0, 1].flatMap(w => ['고', '스톱'].map(k => run(w, k, k === '고'))), run(0, '고', false, '거절'), run(1, '스톱', false, '거절'), run(1, '고', false, '끊김')]);
   for (const r of all) if (r.reason) console.error(r.reason.message.slice(0, 200)); A(all.every(r => !r.reason)); A.deepEqual(errs, []); console.log('고스톱 통과'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
