@@ -13,7 +13,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     });
     for (const t = Date.now() + 35000; Date.now() < t;) {
       const d = await p.evaluate(() => { const d = document.querySelector('#dlg'); if (d.open) return { n: [...d.querySelectorAll('button:not(:disabled)')].length }; const c = [...document.querySelectorAll('.card[tabindex="0"]')]; if (!c.length) return { pass: !document.querySelector('#passBtn').hidden }; const r = c[Math.random() * c.length | 0].getBoundingClientRect(); return { at: [r.x + r.width / 2, r.y + r.height / 2] }; });
-      if (d.n) await p.locator('#dlg button:not(:disabled)').first().click({ timeout: 1000 }).catch(() => {});
+      if (d.n) await p.locator('#dlg button:not(:disabled)', { hasNotText: '나가기' }).first().click({ timeout: 1000 }).catch(() => {});
       else if (d.at) { await p.mouse.move(...d.at); await p.mouse.down(); await wait(20); await p.mouse.up(); } else if (d.pass) await p.click('#passBtn', { timeout: 500 }).catch(() => {});
       await wait(60);
     }
