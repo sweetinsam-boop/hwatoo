@@ -16,6 +16,11 @@ S.unlock = () => {
   }
   if (ac.state !== 'running') ac.resume().catch(() => {});
 };
+// 아이폰은 말소리를 내고 나면 효과음을 멈춘 채로 둘 때가 있다. 다음에 누를 때까지 기다리지 않고 되살려 본다
+const revive = () => {
+  const c = ac; if (!c) return Promise.resolve(); if (c.state !== 'running') return c.resume().catch(() => {});
+  const t = c.currentTime; return new Promise(r => setTimeout(r, 150)).then(() => c === ac && c.state === 'running' && c.currentTime === t && c.suspend().then(() => c.resume())).catch(() => {}); // 켜져 있다면서 시계가 멈춘 경우
+};
 const ok = () => S.on && ac && ac.state === 'running';
 function env(t, peak, dur, attack = .001) {
   const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + attack);
@@ -65,11 +70,15 @@ const bank = {
   win: t => { gong(t); drum(t); tune('deAgADE', .12, .5); }, lose: t => { gong(t, .3); tune('Agedca', .17, .4); },
   join: () => tune('aeA', .1, .4), turn: () => tune('A', .1, .25),
 };
-S.play = (name, n) => { if (ok()) bank[name](ac.currentTime + .005, n); };
+S.play = (name, n) => {
+  if (ok()) return bank[name](ac.currentTime + .005, n);
+  const t = Date.now(); if (S.on && ac) revive().then(() => { if (ok() && Date.now() - t < 400) bank[name](ac.currentTime + .005, n); }); // 늦게 살아나면 지난 소리는 버린다
+};
+let talk = null; // 말이 끝나기 전에 치워지면 끝났다는 알림이 오지 않아 쥐고 있는다
 S.say = text => {
   if (!S.on || !S.voice || !window.speechSynthesis) return;
   const v = speechSynthesis.getVoices().find(v => /^ko/i.test(v.lang)); if (!v) return; // 한국어 음성이 없으면 말하지 않는다
-  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.volume = vol; u.pitch = 1.1;
+  const u = talk = new SpeechSynthesisUtterance(text); u.onend = u.onerror = revive; u.voice = v; u.lang = v.lang; u.rate = 1.15; u.volume = vol; u.pitch = 1.1;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
 S.buzz = ms => { if (S.on && navigator.vibrate) navigator.vibrate(ms); };
