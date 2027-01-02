@@ -12,7 +12,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
         // 묶인 패끼리는 같은 색, 다른 달끼리는 다른 색. 바닥의 테두리에는 늘 내 손패 짝이 있다
         const wrong = (w, c) => { bad[w] = [(bad[w] || [0])[0] + 1, c.dataset.c]; }, ring = {}, by = {}, lit = [...document.querySelectorAll('.card.can,.card.mate')].filter(c => +c.dataset.c < 48);
         for (const c of lit) { const k = c.style.getPropertyValue('--ring'), m = mon(c); if ((ring[m] ||= k) !== k) wrong('같은 달인데 다른 색', c); if ((by[k] ??= m) !== m) wrong('다른 달인데 같은 색', c); window.most = Math.max(window.most || 0, Object.keys(by).length); if (c.classList.contains('mate') && !lit.some(x => x.classList.contains('can') && mon(x) === m)) wrong('손패에 짝이 없는 바닥 테두리', c); }
-        for (const c of vis) { if (c.dataset.tag && c.dataset.where !== 'hand') wrong('손패가 아닌데 생출·죽은', c); if (c.dataset.where === 'hand' && c.dataset.tag === '생출' && c.classList.contains('can')) wrong('생출인데 바닥에 짝', c); }
+        for (const c of vis) { if (c.dataset.tag && c.dataset.where !== 'hand') wrong('손패가 아닌데 초출·죽은', c); if (c.dataset.where === 'hand' && c.dataset.tag === '초출' && c.classList.contains('can')) wrong('초출인데 바닥에 짝', c); }
         requestAnimationFrame(look); }; look();
     });
     for (const t = Date.now() + 35000; Date.now() < t;) {

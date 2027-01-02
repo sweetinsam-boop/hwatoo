@@ -361,16 +361,17 @@ function view(st, p) {
   return { ...st, me: p, p: st.p.map((_, i) => P(i)), deck: st.deck.length, floor: st.phase === 'sell' ? [] : st.floor, // 칠지 정하는 동안 바닥은 덮어 둔다
     ev: st.ev.map(e => e.e === 'draw' && e.p !== p ? { e: e.e, p: e.p } : e) }; // 상대가 받은 패는 보이지 않는다
 }
-// 내 손패 c: '생출'은 같은 월이 바닥에도 먹은 패에도 아직 한 장도 없는 것, '죽은'은 나머지가 모두 먹혔거나 내 손에 있어 버려도 상대가 못 먹는 것
+// 내 손패 c: '초출'은 같은 월이 바닥에도 먹은 패에도 아직 한 장도 없는 것, '죽은'은 나머지가 모두 먹혔거나 내 손에 있어 버려도 상대가 못 먹는 것
 function fresh(vw, c) {
   const near = cs => count(cs, mon(c)), cap = near(vw.p.flatMap(P => P.cap)); if (plus(c) || near(vw.floor)) return '';
-  return !cap ? '생출' : cap + near(vw.p[vw.me].hand) === 4 ? '죽은' : '';
+  return !cap ? '초출' : cap + near(vw.p[vw.me].hand) === 4 ? '죽은' : '';
 }
 // 고도리, 홍단, 청단, 초단을 몇 장 모았는지. cut: 남은 패를 다른 사람이 먹어 더는 모을 수 없음
 const sets = (st, p) => MISSIONS.slice(0, 4).map(([name, cs]) => ({ name, have: cs.filter(c => st.p[p].cap.includes(c)).length, cut: st.p.some((P, i) => i !== p && cs.some(c => P.cap.includes(c))) })).filter(s => s.have > (s.cut ? 1 : 0));
+const top = (P, cs) => Math.max(tally(cs, P.kuk).total, cs.includes(KUKJIN) ? tally(cs, true).total : 0); // P가 cs를 모았을 때의 점수, 국진은 유리한 쪽으로
 // 고/스톱을 고를 때 알려 줄 상대 p의 점수와 위협. 보이는 것(먹은 패, 내 손패)만으로 따진다
 function threat(vw, p) {
-  const P = vw.p[p], me = vw.p[vw.me], cap = P.cap, list = [], best = cs => Math.max(tally(cs, P.kuk).total, cs.includes(KUKJIN) ? tally(cs, true).total : 0);
+  const P = vw.p[p], me = vw.p[vw.me], cap = P.cap, list = [], best = cs => top(P, cs);
   const gone = [...vw.p.flatMap(x => x.cap), ...me.hand], free = CARD.map(c => c.id).filter(c => !gone.includes(c) && (!plus(c) || has(vw.rule, 'bonus')));
   const now = best(cap), need = Math.max(seat(vw).win, P.goAt + 1), t = score(P), mine = score(me), pi = cap.includes(KUKJIN) ? tally(cap, true).pi : t.pi, left = cs => cs.filter(c => !cap.includes(c));
   const near = cs => left(cs).length === 1 && free.includes(left(cs)[0]);
@@ -385,6 +386,30 @@ function threat(vw, p) {
   if (has(vw.rule, 'pibak') && pi > 7 && mine.pi <= seat(vw).pibak && (mine.pi || !has(vw.rule, 'nopi'))) list.push(`내 피가 ${mine.pi}장이라 피박 위험`);
   if (has(vw.rule, 'gwangbak') && !mine.gwang && (t.gwang > 2 || (t.gwang === 2 && light))) list.push('내 광이 없어 광박 위험');
   return { score: now, need, one: now >= need || free.some(c => best([...cap, c]) >= need), list };
+}
+// 두 장 가운데 먹을 것을 고를 때: 패마다 유리한 점(list)과 추천(pick). 보이는 것(먹은 패)만으로 따지고, 값의 크기는 어림으로 정했다
+function advise(vw, nm = () => '상대') {
+  const me = vw.p[vw.me], { win } = seat(vw), foes = others(vw, vw.me).map(i => [i, vw.p[i]]), base = [...me.cap, vw.pend.flip ?? vw.pend.c], lost = c => foes.some(([, P]) => P.cap.includes(c));
+  const out = vw.pend.from.map(c => {
+    const d = CARD[c], list = [], now = top(me, base), then = top(me, [...base, c]), gain = then - now, made = [], t = tally([...base, c], me.kuk);
+    let v = { 광: 4, 열: c === KUKJIN ? 3 : 1.5, 띠: 1.5, 피: d.n > 1 ? 3 : 1 }[d.k] + gain * 4;
+    MISSIONS.slice(0, 4).forEach(([name, cs], i) => {
+      if (!cs.includes(c)) return;
+      const n = cs.filter(x => x === c || base.includes(x)).length, big = i === 3 ? 5 : 3;
+      if (n === 3) made.push(name); else if (!cs.some(lost)) { v += n === 2 ? big - 1 : 1; list.push(n === 2 ? `${name} 한 장 남음` : `${name} 1/3`); }
+    });
+    if (gain > 0) list.unshift(`${made.join(', ') || (d.k === '광' ? `광 ${t.gwang}장` : d.k === '열' ? '열끗' : d.k)}${made.length ? ' 완성' : ''} (+${gain}점)`);
+    if (then >= Math.max(win, me.goAt + 1) && gain > 0) { v += 10; list.unshift('먹으면 바로 날 수 있음'); }
+    if (d.k === '광' && !gain) list.push(`광 ${t.gwang}장째`);
+    if (d.k === '피' && d.n > 1) list.push('피 두 장'); if (c === KUKJIN) list.push('쌍피로도 씀');
+    const m = vw.mission; if (m && m.cards.includes(c) && !m.cards.some(lost)) { v += 3; list.push(`미션 패 (${m.x}배)`); }
+    for (const [i, P] of foes) {
+      const a = top(P, P.cap), b = top(P, [...P.cap, c]), set = MISSIONS.slice(0, 4).find(([, cs]) => cs.includes(c) && cs.every(x => x === c || P.cap.includes(x)));
+      if (b > a) { v += (b - a) * 3 + (b >= Math.max(win, P.goAt + 1) ? 8 : 0); list.push(`${nm(i)} ${set ? set[0] : d.k === '광' ? '광' : `+${b - a}점`} 막음`); }
+    }
+    return { c, v, list };
+  }), [a, b] = out.map(x => x.v);
+  return out.map((x, i) => ({ ...x, pick: Math.abs(a - b) >= 1 && x.v === Math.max(a, b) }));
 }
 // 연습 상대: 지금 보이는 것만으로 가장 값나가는 짝을 고른다
 function bot(vw) {
@@ -403,6 +428,6 @@ function bot(vw) {
   }
   return best ? best.a : { t: 'pass' };
 }
-const api = { OPTS, has, RULE, MAX, SEATS, CARD, KUKJIN, plus, mon, tally, score, canMove, settle, deal, act, view, special, fresh, sets, threat, bot };
+const api = { OPTS, has, RULE, MAX, SEATS, CARD, KUKJIN, plus, mon, tally, score, canMove, settle, deal, act, view, special, fresh, sets, threat, advise, bot };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
