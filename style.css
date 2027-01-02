@@ -27,6 +27,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 @keyframes call{to{background:var(--band);color:var(--ink)}}
 #board{flex:1;position:relative;min-height:0}
 #board.jolt{animation:jolt .18s}
+#board.quake{animation:quake .55s}
+@keyframes quake{10%{transform:translate(-9px,7px) rotate(-.7deg)}25%{transform:translate(10px,-8px) rotate(.8deg)}40%{transform:translate(-8px,-5px) rotate(-.5deg)}55%{transform:translate(6px,5px) rotate(.4deg)}75%{transform:translate(-3px,2px)}}
 @keyframes jolt{25%{transform:translate(2px,5px)}60%{transform:translate(-2px,-2px)}}
 .card{position:absolute;left:0;top:0;padding:0;border:0;background:none;transform-origin:0 0;transition:transform .34s cubic-bezier(.3,.9,.4,1),filter .2s;border-radius:6%/4%}
 .card img{display:block;width:100%;height:100%;border-radius:6%/4%;box-shadow:0 1px 2px #0009,0 2px 5px #0005;pointer-events:none}
@@ -44,7 +46,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #moveBtn{left:0;top:0;min-height:44px;padding:0 12px;font-size:15px}
 #passBtn[hidden],#moveBtn[hidden],#backBtn[hidden],#goal[hidden]{display:none}#backBtn{left:50%;translate:-50%;bottom:14px;z-index:90}#menuBtn.wait{background:var(--band);color:var(--ink)}
 /* 세이클럽 룰의 미션 */
-#goal{position:absolute;left:0;top:0;z-index:62;background:var(--ink);border:1px solid var(--band);border-radius:6px;padding:2px 1px;text-align:center;font-size:12px;font-weight:700;line-height:1.3;pointer-events:none}#goal b,#goal small{display:block;font-size:11px}#goal b{color:#ffd34d}#goal.lost{opacity:.6}
+#goal{flex:none;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--ink);border-bottom:1px solid var(--band);font-size:14px;font-weight:700;white-space:nowrap;color:#f4ead3aa}#goal.on{color:var(--hanji)}#goal b{color:#ffd34d}#goal small{font-size:13px}#goal img{height:38px;border-radius:3px;opacity:.75}#goal .my{opacity:1;box-shadow:0 0 0 2px #ffd34d}#goal .his{opacity:1;filter:grayscale(1) brightness(.5)}#goal.lost{opacity:.6}#goal.done{background:#7a5200}
+.card.aim::before{content:"미션";position:absolute;left:50%;top:-5px;translate:-50%;z-index:1;font:700 11px/15px var(--body);padding:0 5px;border-radius:4px;background:#ffd34d;color:#2a1c00;box-shadow:0 0 0 1px #2a1c00;white-space:nowrap;pointer-events:none}
 .about{margin:4px 0 0!important;font-size:13px;opacity:.85}.about:empty{display:none}.btn.peek{flex:0 0 34%}
 /* 크게 보여 주는 패 */
 #veil{position:fixed;inset:0;background:#0b1a12;opacity:0;pointer-events:none;transition:opacity .15s;z-index:200}#veil.on{opacity:.45}
@@ -105,3 +108,9 @@ dialog h2.sm{font-size:44px}.risk{display:flex;flex-wrap:wrap;gap:3px 5px}.risk 
 .card[data-tag]:not([data-tag=""])::after{content:attr(data-tag);position:absolute;left:50%;bottom:-2px;translate:-50%;font:700 11px/16px var(--body);padding:0 5px;border-radius:4px;background:var(--hong);color:#fff;box-shadow:0 0 0 1px #fff;white-space:nowrap;pointer-events:none}.card[data-where=hand][data-tag="죽은"]::after{background:#4a4a4a}
 .two button{position:relative;align-self:flex-start}.two small{display:block;margin-top:3px;font-size:14px;line-height:1.35}.two .pick img{box-shadow:0 0 0 4px #ffd34d,0 4px 14px #0007}.two b{position:absolute;left:50%;top:-11px;translate:-50%;padding:1px 12px;border-radius:12px;background:#ffd34d;color:#2a1c00;font-size:14px;white-space:nowrap}
 html:not(.keys) .two button:focus-visible{outline:none}
+/* 이펙트(fx.js)와 외치는 글자의 빛깔 */
+#fx{position:fixed;left:0;top:0;width:100vw;height:100%;margin:0;pointer-events:none;z-index:215}
+#shout{--edge:var(--hong);text-shadow:0 0 2px var(--edge),0 4px 0 var(--edge),4px 0 0 var(--edge),-4px 0 0 var(--edge),0 -4px 0 var(--edge),0 0 34px var(--edge),0 10px 24px #000c}
+#shout.fire{color:#ffe98a;--edge:#d8280c}#shout.gold{color:#fff6c9;--edge:#b87400}#shout.pink{color:#fff;--edge:#e8326d}#shout.ice{color:#fff;--edge:#1473b8}#shout.dark{color:#e5d4ff;--edge:#3b1f5c}
+.wag img{animation:wag .16s 9 alternate ease-in-out}@keyframes wag{from{transform:rotate(-7deg) translateY(2px)}to{transform:rotate(7deg) translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.wag img,#board.quake{animation:none}}

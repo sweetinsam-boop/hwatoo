@@ -31,8 +31,9 @@ const OPTS = [
   ['zero', '한 장도 못 먹으면 안 냄', false, true, '아무 패도 못 먹고 지면 돈을 내지 않습니다'],
   ['carry', '나가리 2배', true, true, '승부가 나지 않으면 다음 판 점수가 2배, 이어지면 계속 2배씩'],
   ['cap8', '나가리 8배까지', false, true, '나가리가 이어져도 8배에서 멈춥니다'],
-  ['bonus', '보너스 피', false, true, '쌍피와 삼피를 한 장씩 더 넣어 50장으로 칩니다. 내면 피 한 장을 걷고 패를 한 장 받아 이어서 칩니다. 뒤집어서 나오면 갖고 한 장 더 뒤집고, 처음 바닥에 깔리면 선이 갖습니다'],
-  ['mission', '미션', false, true, '한 바퀴 돈 뒤 더미 위에 나온 패를 모두 가진 채 이기면 2~4배'],
+  ['bonus', '보너스 피', false, true, '쌍피와 삼피를 한 장씩 더 넣어 50장으로 칩니다. 내면 내 피가 되고 패를 한 장 받아 이어서 칩니다. 뒤집어서 나오면 갖고 한 장 더 뒤집고, 처음 바닥에 깔리면 선이 갖습니다'],
+  ['plus', '보너스 피로 피 걷기', false, false, '보너스 피를 내거나 뒤집어서 얻을 때 상대 피도 한 장씩 걷습니다. 보너스 피를 넣었을 때만 쓰입니다'],
+  ['mission', '미션', false, true, '한 바퀴 돈 뒤 판 위에 나오는 패를 모두 가진 채 이기면 2~4배'],
   ['two', '두 장 폭탄', false, true, '손에 두 장, 바닥에 같은 월 두 장이면 한꺼번에 먹습니다. 이기면 2배이고, 뒤집기만 하는 차례는 한 번. 네 장을 들고 흔들 수도 있습니다'],
   ['nuke', '핵폭탄', false, true, '앞사람이 방금 버린 패를 폭탄으로 먹으면 피 두 장'],
   ['big', '쌍피면 한 장만', false, true, '피를 두 장 걷을 때 첫 장이 쌍피나 삼피면 한 장만 걷습니다'],
@@ -195,7 +196,7 @@ function afterPlay(st) { // pend: {c: 낸 패, take: 먹기로 한 바닥패, bo
   for (;;) {
     d = st.deck.pop(); st.floor.push(d); say(st, { e: 'flip', p, card: d });
     if (!plus(d)) break;
-    capture(st, p, [d]); steal(st, p, 1, '보너스'); // 보너스 패가 나오면 갖고 한 장 더 뒤집는다
+    capture(st, p, [d]); if (has(st.rule, 'plus')) steal(st, p, 1, '보너스'); // 보너스 패가 나오면 갖고 한 장 더 뒤집는다
   }
   const pi = P.hand.length && has(st.rule, 'jjok'); // 쪽과 따닥에 피를 걷는지
   const c = q.c, hit = c !== null && mon(d) === mon(c) && !q.done;
@@ -291,7 +292,7 @@ function act(st, p, a) {
     if (!P.hand.includes(c)) return false;
     if (plus(c)) { // 보너스 패: 내 앞에 놓고 피를 걷고 한 장 받아 이어서 친다
       if (a.how) return false;
-      drop(P.hand, c); P.cap.push(c); say(st, { e: 'bonus', p, card: c }); steal(st, p, 1, '보너스');
+      drop(P.hand, c); P.cap.push(c); say(st, { e: 'bonus', p, card: c }); if (has(st.rule, 'plus')) steal(st, p, 1, '보너스');
       const d = st.deck.pop(); P.hand.push(d); P.hand.sort((x, y) => x - y); say(st, { e: 'draw', p, card: d });
       st.v++; return true;
     }
