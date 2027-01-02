@@ -75,6 +75,7 @@ const bank = {
   shake: t => { for (let i = 0; i < 7; i++) hiss(t + i * .07, 'bandpass', 2600, 2, .45, .05); },
   go: (t, n) => { drum(t); drum(t + .22, .7); drum(t + .33); tune('deA' + (n > 2 ? 'DE' : ''), .11, .45); },
   win: t => { gong(t); drum(t); tune('deAgADE', .12, .5); }, lose: t => { gong(t, .3); tune('Agedca', .17, .4); },
+  clap: t => { for (let i = 0; i < 26; i++) hiss(t + i * .05 + Math.random() * .04, 'bandpass', 1100 + Math.random() * 1300, 1.4, .3 + Math.random() * .35, .05); },
   join: () => tune('aeA', .1, .4), turn: () => tune('A', .1, .25),
 };
 S.play = (name, n) => {

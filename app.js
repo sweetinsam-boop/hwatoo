@@ -31,16 +31,18 @@ let V = null, G = {}, spot = {}; // V: 지금 그려진 판, G: 크기, spot: �
 const resting = v => v.out !== undefined && v.out === v.me;
 const slot = (v, i) => { const n = v.p.length, base = resting(v) ? v.me + 1 : v.me; return v.p.map((_, j) => (base + j) % n).filter(j => j !== v.out).indexOf(i); };
 const restEl = el('div'); restEl.id = 'rest'; board.append(restEl);
+const cheers = el('div'); cheers.id = 'cheers'; cheers.hidden = true; board.append(cheers);
 const aims = v => !!v && E.has(v.rule, 'mission'); // 미션이 있는 룰이면 판 위에 미션 줄을 둔다
 function measure() {
   const three = V && V.p.length > 2; $('#barOpp2').hidden = !three; goal.hidden = !aims(V);
   const r = board.getBoundingClientRect(), W = r.width, H = r.height, gap = three ? 5 : 8, rows = three ? 1 : 2; // 셋이면 손패가 7장이라 한 줄
   const hh = three ? Math.min(H * .18, (W - 12) / 7 * RATIO) : Math.min(H * .285 / 2 - 4, W * .175 * RATIO);
   const ch = Math.min(H * (three ? .11 : .125), 78), oh = three ? Math.min(H * .085, 60) : ch;
-  const handY = H - (three ? hh + 8 : 2 * hh + 6), my = handY - ch - 8, bar2 = gap + oh + 13, y2 = bar2 + 34 + 5;
+  const rest = !!V && resting(V), handY = H - (rest ? 124 : three ? hh + 8 : 2 * hh + 6), // 쉬는 사람은 손패 자리에 응원 단추를 둔다
+     my = handY - ch - 8, bar2 = gap + oh + 13, y2 = bar2 + 34 + 5;
   const floorY = (three ? y2 : gap) + oh + (three ? 15 : 18), floorH = my - floorY - (three ? 26 : 22);
   const fh = Math.min(three ? floorH / 3 - 4 : H * .42 / 3 - 6, W / 5 * .68 * RATIO);
-  G = { W, H, x: r.left, y: r.top, fh, fw: fh / RATIO, hh, hw: hh / RATIO, rows, capY: [my, gap, y2], capH: [ch, oh, oh], floorY, floorH, handY };
+  G = { W, H, x: r.left, y: r.top, fh, fw: fh / RATIO, hh, hw: hh / RATIO, rows, capY: [my, gap, y2], capH: [ch, oh, oh], floorY, floorH, handY, rest };
   $('#barOpp2').style.top = bar2 + 'px';
   const bw = Math.min(innerWidth * .6, innerHeight * .46 / RATIO, 330); G.bw = bw; G.bh = bw * RATIO; G.bx = (innerWidth - bw) / 2; G.by = Math.max(54, innerHeight * .4 - G.bh / 2);
   document.documentElement.style.setProperty('--bw', bw + 'px'); document.documentElement.style.setProperty('--bh', G.bh + 'px');
@@ -92,8 +94,9 @@ function layout(v, still) {
   piles.forEach((p, i) => { p.hidden = v.deck <= i * 7; p.style.cssText = `width:${G.fw}px;height:${G.fh}px;transform:translate(${dx - i * 2}px,${dy - i * 2}px);z-index:${50 + i}`; });
   const dn = $('#deckN'); dn.textContent = v.deck || ''; dn.style.cssText = `width:${G.fw}px;transform:translate(${dx - 4}px,${dy + G.fh / 2 - 12}px)`;
   $('#hint').style.top = G.capY[0] - 34 + 'px';
-  restEl.className = resting(v) ? 'me' : ''; restEl.style.top = (resting(v) ? G.handY + 12 : G.capY[0] - 32) + 'px';
+  restEl.className = resting(v) ? 'me' : ''; restEl.style.top = (resting(v) ? G.handY + 4 : G.capY[0] - 32) + 'px';
   restEl.textContent = v.out === undefined ? '' : resting(v) ? `이번 판은 쉬면서 구경해요. 내 돈 ${won(v.money[v.me])}` : '쉼 ' + nm(v.out);
+  cheerBar(v);
   const m = v.mission;
   const own = m ? m.cards.map(c => v.p.findIndex(P => P.cap.includes(c))) : [], who = [...new Set(own.filter(i => i >= 0))], lost = who.length > 1;
   if (!goal.hidden) { // 판 위 줄에 늘 보이는 미션: 모을 패, 누가 몇 장 모았는지
@@ -105,6 +108,7 @@ function layout(v, still) {
   bars(v);
 }
 function bars(v) {
+  if (!cheers.hidden) cheerBar(v);
   voiceBtn.hidden = !net || T.who.filter(x => x !== 'bot').length < 2;
   for (let i = 0; i < v.p.length; i++) {
     const k = slot(v, i); if (k < 0 || k > 2) continue;
@@ -152,6 +156,43 @@ const GO = ['', '원', '투', '쓰리', '포', '파이브', '식스', '세븐', 
 async function shout(t, speak = t, look = '') { // look: 글자 빛깔
   const s = $('#shout'); s.className = look; s.textContent = t; s.style.fontSize = Math.min(innerWidth / (t.length * .62 + .6), 150) + 'px'; S.say(speak);
   await anim(s, [{ opacity: 0, transform: 'scale(3.4) rotate(-14deg)' }, { opacity: 1, transform: 'scale(.86) rotate(-3deg)', offset: .16 }, { opacity: 1, transform: 'scale(1.12) rotate(-6deg)', offset: .28 }, { opacity: 1, transform: 'scale(1) rotate(-5deg)', offset: .38 }, { opacity: 1, transform: 'scale(1.03) rotate(-5deg)', offset: .78 }, { opacity: 0, transform: 'scale(1.5) rotate(-5deg)' }], { duration: 950, easing: 'ease-out' });
+}
+
+/* ---------- 쉬는 사람의 응원 ---------- */
+// [단추, 응원 말, 소리, 이펙트, 소리 내어 읽을 말]. 말이 빈 것은 이펙트만 보인다
+const CHEER = [
+  ['화이팅', '화이팅!', 'join', (x, y) => FX.take(x, y, true), '화이팅!'],
+  ['박수', '짝짝짝!', 'clap', (x, y) => FX.bolt(x, y)],
+  ['꽃', '꽃을 던졌어요', 'good', (x, y) => FX.petals(x, y, 46, 3, 620)],
+  ['하트', '하트를 보냈어요', 'set', (x, y) => FX.hearts(x, y)],
+  ['엽전', '엽전을 뿌렸어요', 'coins', () => FX.coins(24)],
+  ['고!', '못 먹어도 고!', 'go', () => FX.fire(1), '못 먹어도 고!'],
+];
+const sitting = (v, i) => Number.isInteger(i) && i >= 0 && i < v.p.length && i !== v.out;
+let side = -1, cheerAt = 0, heardAt = 0; // side: 응원할 사람, -1이면 모두
+function cheerBar(v) {
+  cheers.hidden = !resting(v) || v.phase === 'end'; if (cheers.hidden) return;
+  if (!sitting(v, side)) side = -1;
+  cheers.style.top = G.handY + 26 + 'px';
+  const key = JSON.stringify([side, v.out, T.names]); if (cheers.dataset.key === key) return; cheers.dataset.key = key; // 누르는 중에 단추가 바뀌지 않게
+  const pick = el('div', 'who'), row = el('div', 'do'); pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', '응원할 사람');
+  for (const i of [-1, ...v.p.map((_, j) => (v.me + 1 + j) % v.p.length).filter(j => j !== v.out)]) { const b = el('button', '', i < 0 ? '모두' : nm(i)); b.setAttribute('aria-pressed', i === side); b.onclick = () => { side = i; S.play('tick'); cheerBar(V); }; pick.append(b); }
+  CHEER.forEach(([t], k) => { const b = el('button', '', t); b.onclick = () => { if (Date.now() - cheerAt < 900) return; cheerAt = Date.now(); S.unlock(); if (net) net.send({ t: 'c', k, to: side }); cheer(V, k, side); }; row.append(b); });
+  cheers.replaceChildren(pick, row);
+}
+// 응원은 놀이를 기다리게 하지 않는다: 말풍선과 이펙트만 잠깐 얹고 누르는 것을 막지 않는다
+function cheer(v, k, to) {
+  const [, t, sound, fx, speak] = CHEER[k], all = !sitting(v, to), bar = all ? null : $(['#barMe', '#barOpp', '#barOpp2'][slot(v, to)]).getBoundingClientRect();
+  const y = dlg.open ? 70 : !bar ? G.y + G.floorY + G.floorH / 2 : bar.top > innerHeight / 2 ? G.y + G.capY[0] + G.capH[0] / 2 : bar.bottom + 30;
+  document.querySelectorAll('.cheer').forEach(x => x.remove());
+  const d = el('div', 'cheer'); d.setAttribute('role', 'status'); d.append(el('small', '', `${nm(v.out)} 님이 ${all ? '모두에게' : to === v.me ? '나에게' : nm(to) + ' 님에게'}`), el('b', '', t)); d.style.top = y + 'px';
+  (dlg.open ? dlg : document.body).append(d); setTimeout(() => d.remove(), 2200); // 고, 스톱을 고르는 창 위에도 보인다
+  S.play(sound, 1); fx(innerWidth / 2, y); if (to === v.me) S.buzz(20);
+  if (speak && !(window.speechSynthesis && speechSynthesis.speaking)) S.say(speak); // "쌌다" 같은 놀이의 말을 끊지 않는다
+}
+function cheered(m) { // 쉬는 사람이 보낸 것만, 너무 잦지 않게 받는다
+  if (!V || V.out === undefined || T.who[V.out] !== m.from || !CHEER[m.k] || Date.now() - heardAt < 600) return;
+  heardAt = Date.now(); cheer(V, m.k, m.to);
 }
 
 /* ---------- 지나간 일을 차례대로 다시 보여 주기 ---------- */
@@ -256,7 +297,7 @@ async function render(v) {
       const end = t.evBase + t.ev.length, fresh = seen === null ? (t.ev.length === 1 ? 0 : t.ev.length) : Math.max(0, Math.min(seen - t.evBase, t.ev.length));
       const evs = document.hidden ? [] : t.ev.slice(fresh);
       const d = structuredClone(t); for (const e of evs.slice().reverse()) undo(d, e);
-      const more = evs.length > 0; d.phase = more ? 'play' : t.phase; seen = end; const grew = !V || V.p.length !== d.p.length || aims(d) === goal.hidden; V = d; if (grew) measure();
+      const more = evs.length > 0; d.phase = more ? 'play' : t.phase; seen = end; const grew = !V || V.p.length !== d.p.length || aims(d) === goal.hidden || resting(d) !== G.rest; V = d; if (grew) measure();
       if (evs[0] && evs[0].e === 'deal') spot = {};
       layout(d, !more); busy = true; $('#hint').textContent = '';
       try { for (const e of evs) await showEvent(d, e); } catch (e) { console.error(e); } // 보여 주다 잘못돼도 아래에서 맞는 판을 그리고 이어 간다
@@ -523,6 +564,7 @@ async function host(room, onJoin) {
   T.act = a => { if (E.act(room.st, 0, a)) changed(); else refused(); };
   net = await Net(room.id, room.pid, m => {
     if (m.t === 'r') return Voice.got(m);
+    if (m.t === 'c') return cheered(m);
     if (m.t !== 'p' && m.t !== 'a') return;
     const nick = String(m.name || '').slice(0, 10) || '상대';
     let i = room.guests.findIndex(g => g.pid === m.from);
@@ -553,6 +595,7 @@ async function guest(id, g) {
   T.named = i => { store.set('name', g.name = T.names[i]); store.set(k, g); ping(); };
   net = await Net(id, g.pid, m => {
     if (m.t === 'r') return Voice.got(m);
+    if (m.t === 'c') return cheered(m);
     if (m.to !== g.pid) return;
     if (m.t === 'full') return startMsg('이미 다 모여서 치고 있는 방이에요. 다른 창에서 열어 뒀다면 그 창을 닫고 잠시 기다려 주세요.');
     peerAt = Date.now(); off = m.off || [];

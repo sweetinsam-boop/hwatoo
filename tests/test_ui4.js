@@ -11,6 +11,16 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
   await at(1).waitForSelector('text=이번 판 칠까요?'); await shot(at(1), '넷-묻기'); A.equal(await shown(at(1)), 7, '바닥은 아직 안 보임'); await shot(at(3), '넷-마지막');
   await at(1).click('#dlg >> text="치기"'); await at(2).click('#dlg >> text="치기"', { timeout: 15000 });
   const R = at(3), r = (s.lead + 3) % 4; await R.waitForSelector('#dlg[open] .ttl >> text=광 팔기', { timeout: 15000 }); await shot(R, '넷-광팔기'); await R.waitForSelector('#rest.me', { timeout: 15000 });
+  // 쉬는 사람의 응원: 고른 사람에게 보내고 넷 모두에게 보인다. 치는 사람에게는 단추가 없다
+  await R.waitForSelector('#cheers:visible'); for (const p of P) if (p !== R) A(await p.locator('#cheers').isHidden(), '치는 사람에게는 응원 단추가 없음');
+  const box = await R.evaluate(() => [...document.querySelectorAll('#cheers button')].map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height, r.bottom <= document.querySelector('#barMe').getBoundingClientRect().top, b.scrollWidth <= b.clientWidth]; })); A.equal(box.length, 10); A(box.every(b => b[0] >= 44 && b[1] >= 44 && b[2] && b[3]), '응원 단추 크기 ' + JSON.stringify(box));
+  const T1 = s.lead; await R.click(`#cheers .who >> text="${names[T1]}"`); await R.click('#cheers .do >> text="화이팅"');
+  await Promise.all(P.map(p => p.waitForSelector('.cheer >> text=화이팅!', { timeout: 5000 }))); A.match(await P[T1].textContent('.cheer'), new RegExp(names[r] + ' 님이 나에게')); A.match(await at(1).textContent('.cheer'), new RegExp(names[T1] + ' 님에게'));
+  for (const [j, q] of P.entries()) await shot(q, '응원-' + names[j]);
+  await wait(2300); const fake = (seat, m) => X.evaluate(async ([seat, m]) => { const id = location.hash.slice(1), g = JSON.parse(localStorage['matgo:room:' + id]), n = await Net(id, [g.pid, ...g.guests.map(x => x.pid)][seat], () => {}, () => {}); await new Promise(r => setTimeout(r, 900)); await n.send(m); await new Promise(r => setTimeout(r, 400)); n.close(); }, [seat, m]);
+  await fake(r, { t: 'c', k: 1, to: -1 }); A.equal(await X.locator('.cheer >> text=짝짝짝').count(), 1, '쉬는 사람의 응원은 보임'); await wait(2000);
+  await fake((s.lead + 1) % 4, { t: 'c', k: 1, to: -1 }); A.equal(await X.locator('.cheer').count(), 0, '치는 사람이 보낸 응원은 받지 않음');
+  await fake(r, { t: 'c', k: 99, to: 'x' }); await fake(r, { t: 'c', k: 2, to: 'x' }); A.match(await X.textContent('.cheer'), /모두에게/, '엉뚱한 자리는 모두에게로');
   let plays = 0, end = false; const limit = Date.now() + 70000;
   while (Date.now() < limit && !end) {
     for (const [i, p] of P.entries()) {
