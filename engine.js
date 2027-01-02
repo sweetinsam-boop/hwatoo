@@ -332,6 +332,11 @@ function view(st, p) {
   return { ...st, me: p, p: st.p.map((_, i) => P(i)), deck: st.deck.length,
     ev: st.ev.map(e => e.e === 'draw' && e.p !== p ? { e: e.e, p: e.p } : e) }; // 상대가 받은 패는 보이지 않는다
 }
+// 내 손패 c: '생출'은 같은 월이 바닥에도 먹은 패에도 아직 한 장도 없는 것, '죽은'은 나머지가 모두 먹혔거나 내 손에 있어 버려도 상대가 못 먹는 것
+function fresh(vw, c) {
+  const near = cs => count(cs, mon(c)), cap = near(vw.p.flatMap(P => P.cap)); if (plus(c) || near(vw.floor)) return '';
+  return !cap ? '생출' : cap + near(vw.p[vw.me].hand) === 4 ? '죽은' : '';
+}
 // 고도리, 홍단, 청단, 초단을 몇 장 모았는지. cut: 남은 패를 다른 사람이 먹어 더는 모을 수 없음
 const sets = (st, p) => MISSIONS.slice(0, 4).map(([name, cs]) => ({ name, have: cs.filter(c => st.p[p].cap.includes(c)).length, cut: st.p.some((P, i) => i !== p && cs.some(c => P.cap.includes(c))) })).filter(s => s.have > (s.cut ? 1 : 0));
 // 고/스톱을 고를 때 알려 줄 상대 p의 점수와 위협. 보이는 것(먹은 패, 내 손패)만으로 따진다
@@ -368,6 +373,6 @@ function bot(vw) {
   }
   return best ? best.a : { t: 'pass' };
 }
-const api = { OPTS, has, RULE, MAX, SEATS, CARD, KUKJIN, plus, mon, tally, score, canMove, settle, deal, act, view, special, sets, threat, bot };
+const api = { OPTS, has, RULE, MAX, SEATS, CARD, KUKJIN, plus, mon, tally, score, canMove, settle, deal, act, view, special, fresh, sets, threat, bot };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
