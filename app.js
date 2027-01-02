@@ -286,8 +286,8 @@ function ask() {
     open([el('p', 'ttl', '국진을 쌍피로 넘길까요?'), d, el('p', '', '한 번 넘기면 되돌릴 수 없어요. 열끗으로 두었다가 나중에 넘겨도 됩니다.'),
       row(button(`쌍피로 (${b}점)`, 'red', () => send({ t: 'kuk', pi: true })), button(`열끗으로 (${a}점)`, '', () => send({ t: 'kuk' })))], true);
   } else if (v.phase === 'gostop' && my) {
-    const s = E.score(me), pi = E.canMove(me) && E.tally(me.cap, true).total; S.play('ask');
-    open([el('h2', 'sm', s.total + '점'), el('p', '', s.parts.map(p => p[0] + ' ' + p[1]).join(' · ')), el('p', 'ttl', `지금 스톱하면 ${won(E.settle(v, v.me).each.reduce((a, e) => a + (v.rule.debt ? e.points * v.rule.per : Math.min(e.points * v.rule.per, v.money[e.p])), 0))}`), (() => { const d = el('div', 'foe'); d.append(el('b', '', '내가 먹은 패와 손패'), strip(me), ...(me.hand.length ? [strip(me, me.hand.slice())] : [])); return d; })(), ...foes(v).sort((a, b) => E.threat(v, b).one - E.threat(v, a).one).map(i => foeBox(v, i)), el('p', '', me.go + 1 >= 3 ? `고를 부르면 ${me.go + 1}고, 이기면 점수가 ${2 ** (me.go - 1)}배` : '고를 부르면 이겼을 때 1점 더. 대신 지면 고박으로 ' + (v.p.length > 2 ? '다른 사람 몫까지 냅니다' : '2배')),
+    const pi = E.canMove(me) && E.tally(me.cap, true).total; S.play('ask');
+    open([...foes(v).map(i => foeBox(v, i)), myBox(v), el('p', 'ttl', `지금 스톱하면 ${won(E.settle(v, v.me).each.reduce((a, e) => a + (v.rule.debt ? e.points * v.rule.per : Math.min(e.points * v.rule.per, v.money[e.p])), 0))}`), el('p', '', me.go + 1 >= 3 ? `고를 부르면 ${me.go + 1}고, 이기면 점수가 ${2 ** (me.go - 1)}배` : '고를 부르면 이겼을 때 1점 더. 대신 지면 고박으로 ' + (v.p.length > 2 ? '다른 사람 몫까지 냅니다' : '2배')),
       stick(row(button('고', 'red big', () => send({ t: 'go' })), button('스톱', 'big', () => send({ t: 'stop' })))), ...(pi >= E.SEATS[v.p.length].win && pi > me.goAt ? [row(button(`국진을 쌍피로 넘기기 (${pi}점)`, 'line', () => send({ t: 'kuk', pi: true })))] : [])], true);
   } else if (v.phase === 'end' && peek !== v.game) result(v);
 }
@@ -305,9 +305,14 @@ function showCap(i) { // 먹은 패를 겹치지 않게 펼친다. 아무 데나
     d.append(el('h3', '', ['광', '열끗', '띠', '피'][k] + ' ' + (k === 3 ? s.pi : a.length) + '장'), w); });
   d.onclick = close; open([d, stick(row(button('닫기', 'red', close)))], false, false);
 }
-function foeBox(v, i) { // 고/스톱을 고를 때 상대의 점수와 위협
-  const t = E.threat(v, i), d = el('div', 'foe' + (t.one ? ' hot' : '')), h = el('b'); h.append(nm(i) + ' ', el('em', '', t.score + '점'), ` · 손패 ${v.p[i].hand}장`);
-  d.append(h, el('p', '', t.score >= t.need ? '다음 차례에 바로 날 수 있어요' : t.one ? '한 장만 더 먹어도 날 수 있어요' : `날 때까지 ${t.need - t.score}점 남음`), strip(v.p[i])); if (t.list.length) { const w = el('p', 'risk'); w.append(...t.list.map(x => el('span', '', x))); d.append(w); } return d;
+function foeBox(v, i) { // 고/스톱을 고를 때 상대의 점수와 위협. 판처럼 어두운 바탕
+  const t = E.threat(v, i), d = el('div', 'foe'), h = el('b'); h.append(el('i', '', '상대'), nm(i) + ' ', el('em', '', t.score + '점'), el('small', '', ` 손패 ${v.p[i].hand}장`));
+  d.append(h, el('p', t.one ? 'hot' : '', t.score >= t.need ? '다음 차례에 바로 날 수 있어요' : t.one ? '한 장만 더 먹어도 날 수 있어요' : `날 때까지 ${t.need - t.score}점 남음`), strip(v.p[i]));
+  if (t.list.length) { const w = el('p', 'risk'); w.append(...t.list.map(x => el('span', '', x))); d.append(w); } return d;
+}
+function myBox(v) { // 내 것은 밝은 바탕에 금테. 판처럼 상대 아래에 둔다
+  const me = v.p[v.me], s = E.score(me), d = el('div', 'foe mine'), h = el('b'); h.append(el('i', '', '나'), el('em', '', s.total + '점'));
+  d.append(h, el('p', '', s.parts.map(p => p[0] + ' ' + p[1]).join(' · ')), strip(me)); if (me.hand.length) d.append(strip(me, me.hand.slice())); return d;
 }
 // 결과를 한 줄씩 빠르게 세어 준다. 누르면 바로 다 보여 준다. rows: [줄, 세는 법]
 function countUp(rows, out) {
