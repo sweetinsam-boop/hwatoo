@@ -40,13 +40,15 @@ function measure() {
   const ch = Math.min(H * (three ? .11 : .125), 78), oh = three ? Math.min(H * .085, 60) : ch;
   const rest = !!V && resting(V), handY = H - (rest ? 124 : three ? hh + 8 : 2 * hh + 6), // 쉬는 사람은 손패 자리에 응원 단추를 둔다
      my = handY - ch - 8, bar2 = gap + oh + 13, y2 = bar2 + 34 + 5;
-  const floorY = (three ? y2 : gap) + oh + (three ? 15 : 18), floorH = my - floorY - (three ? 26 : 22);
+  const floorY = (three ? y2 : gap) + oh + (three ? 15 : 18), floorH = my - floorY - 48; // 아래 48은 누가 무엇을 하는 중인지 알리는 줄
   const fh = Math.min(three ? floorH / 3 - 4 : H * .42 / 3 - 6, W / 5 * .68 * RATIO);
   G = { W, H, x: r.left, y: r.top, fh, fw: fh / RATIO, hh, hw: hh / RATIO, rows, capY: [my, gap, y2], capH: [ch, oh, oh], floorY, floorH, handY, rest };
   $('#barOpp2').style.top = bar2 + 'px';
-  const bw = Math.min(innerWidth * .6, innerHeight * .46 / RATIO, 330); G.bw = bw; G.bh = bw * RATIO; G.bx = (innerWidth - bw) / 2; G.by = Math.max(54, innerHeight * .4 - G.bh / 2);
+  // 크게 보여 주는 패는 바닥 칸 안에만 띄운다: 나와 상대가 먹은 패를 가리지 않게
+  const bw = Math.min(innerWidth * .5, floorH / RATIO, 260); G.bw = bw; G.bh = bw * RATIO; G.bx = (innerWidth - bw) / 2; G.by = G.y + floorY + (floorH - G.bh) / 2;
+  const root = document.documentElement.style; root.setProperty('--fy', G.y + floorY - 6 + 'px'); root.setProperty('--fh', floorH + 46 + 'px');
   document.documentElement.style.setProperty('--bw', bw + 'px'); document.documentElement.style.setProperty('--bh', G.bh + 'px');
-  $('#cap').style.top = G.by + G.bh + 10 + 'px'; $('#shout').style.top = G.y + G.floorY + G.floorH / 2 - 55 + 'px';
+  $('#cap').style.top = G.by + G.bh + 3 + 'px'; $('#shout').style.top = G.y + G.floorY + G.floorH / 2 - 55 + 'px';
 }
 const CELLS = [6, 8, 1, 3, 11, 13, 2, 12, 5, 9, 0, 4, 10, 14]; // 5x3 칸, 7번은 더미
 const cell = i => { const cw = G.W / 5, rh = G.floorH / 3; return [cw * (i % 5) + (cw - G.fw) / 2, G.floorY + rh * (i / 5 | 0) + (rh - G.fh) / 2]; };
@@ -84,7 +86,7 @@ function layout(v, still) {
       const n = cnts[side][i], pi = i === 3 ? a.reduce((s, c) => s + (c === E.KUKJIN ? 2 : E.CARD[c].n), 0) : a.length;
       n.hidden = !a.length; n.textContent = ['광', '열', '띠', '피'][i] + ' ' + pi; n.classList.toggle('hot', pi >= [3, 5, 5, 10][i]);
       n.style.transform = `translate(${x}px,${side ? y + ch - 6 : y - 11}px)`;
-      if (i === 1 && who === v.me && E.canMove(v.p[who]) && v.phase !== 'end') { mv = true; moveBtn.style.transform = `translate(${x}px,${y - 54}px)`; }
+      if (i === 1 && who === v.me && E.canMove(v.p[who]) && v.phase !== 'end') { mv = true; moveBtn.style.transform = `translate(8px,${y - 54}px)`; }
       if (a.length) x += cw + (a.length - 1) * cw * .5 * k + 6;
     });
   }
@@ -93,8 +95,8 @@ function layout(v, still) {
   const [dx, dy] = cell(7);
   piles.forEach((p, i) => { p.hidden = v.deck <= i * 7; p.style.cssText = `width:${G.fw}px;height:${G.fh}px;transform:translate(${dx - i * 2}px,${dy - i * 2}px);z-index:${50 + i}`; });
   const dn = $('#deckN'); dn.textContent = v.deck || ''; dn.style.cssText = `width:${G.fw}px;transform:translate(${dx - 4}px,${dy + G.fh / 2 - 12}px)`;
-  $('#hint').style.top = G.capY[0] - 34 + 'px';
-  restEl.className = resting(v) ? 'me' : ''; restEl.style.top = (resting(v) ? G.handY + 4 : G.capY[0] - 32) + 'px';
+  $('#hint').style.top = G.capY[0] - 47 + 'px';
+  restEl.className = resting(v) ? 'me' : ''; restEl.style.top = (resting(v) ? G.handY + 4 : G.floorY - 15) + 'px';
   restEl.textContent = v.out === undefined ? '' : resting(v) ? `이번 판은 쉬면서 구경해요. 내 돈 ${won(v.money[v.me])}` : '쉼 ' + nm(v.out);
   cheerBar(v);
   const m = v.mission;
@@ -140,7 +142,7 @@ function bigShow(c, from, turn) { // 작은 패가 눈앞으로 커지며 다가
 }
 function bigHide() { mates([]); fly.style.visibility = 'hidden'; $('#veil').classList.remove('on'); $('#cap').classList.remove('on'); bigCard = null; }
 // 바닥의 짝을 큰 패 옆에 나란히 보여 준다
-function mates(cs) { const m = $('#mates'); m.style.cssText = `left:${G.bx + G.bw + 8}px;top:${G.by + 10}px;width:${G.bx - 14}px`; m.replaceChildren(...cs.map(c => Object.assign(new Image(), { src: src(c), alt: '' }))); }
+function mates(cs) { const m = $('#mates'); m.style.cssText = `left:${G.bx + G.bw + 8}px;top:${G.by + 10}px;width:${Math.min(G.bx - 14, (G.bh - 20) / Math.max(cs.length, 2) / RATIO - 4)}px`; m.replaceChildren(...cs.map(c => Object.assign(new Image(), { src: src(c), alt: '' }))); }
 function caption(a, b) { const c = $('#cap'); c.replaceChildren(a, el('small', '', b)); c.classList.add('on'); }
 async function slam(c, hit) { // 내리꽂기
   const to = rect(c), r0 = { ...BIG(), k: 1.12, x: G.bx - G.bw * .06, y: G.by - G.bh * .1 };
@@ -238,7 +240,7 @@ async function showEvent(v, e) {
     const from = mine ? rect(e.card) : hand, already = bigCard === e.card;
     redo(v, e); layout(v); cards[e.card].classList.add('hid', 'still');
     if (!already) { S.play('lift'); await bigShow(e.card, from); }
-    caption(name(e.card), kind(e.card)); await sleep(mine ? 130 : 520);
+    caption(name(e.card), (mine ? '' : nm(e.p) + ' 님 · ') + kind(e.card)); await sleep(mine ? 130 : 520);
     return slam(e.card, e.e === 'bonus' || pair(e.card));
   }
   if (e.e === 'draw') { S.play('flip'); redo(v, e); layout(v); return sleep(360); }
@@ -263,7 +265,7 @@ async function showEvent(v, e) {
     redo(v, e); layout(v, true); cards[e.card].classList.add('hid'); await anim(fly, [{ transform: tf(BIG()) }, { transform: tf(rect(e.card)) }], { duration: 240, easing: 'ease-in' });
     cards[e.card].classList.remove('hid'); bigHide(); S.play('take', 1); FX.take(...mid(e.card)); return sleep(120);
   }
-  if (e.e === 'dry') { const h = $('#hint'); h.textContent = e.why + ': ' + (e.end ? '마지막 패라 피를 걷지 않아요' : '걷어 올 피가 없어요'); await sleep(1300); h.textContent = ''; return; }
+  if (e.e === 'dry') { const h = $('#hint'); say(e.why + ': ' + (e.end ? '마지막 패라 피를 걷지 않아요' : '걷어 올 피가 없어요')); await sleep(1300); h.textContent = ''; return; }
   if (e.e === 'kuk') { redo(v, e); layout(v); S.play('take', 2); FX.petals(...center(), 50, 9, 560); return shout('국진은 쌍피!', '국진은 쌍피!', 'gold'); }
   if (e.e === 'say') {
     S.play(e.t === '뻑' ? 'bad' : 'good'); const [fx, look] = { 뻑: ['mud', 'dark'], 쪽: ['hearts', 'pink'], 따닥: ['bolt', 'ice'], 자뻑: ['rays', 'gold'], 싹쓸이: ['sweep', 'gold'] }[e.t] || ['rays', 'gold'];
@@ -310,7 +312,8 @@ async function render(v) {
 /* ---------- 내 차례에 묻기 ---------- */
 let busy = false, sent = null;
 const dlg = $('#dlg'); let locked = false;
-function open(kids, low, lock = true) { dlg.className = low ? 'low' : ''; dlg.replaceChildren(...kids); locked = lock; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+function open(kids, low, lock = true) { dlg.className = low === 'mid' ? 'mid' : low ? 'low' : ''; // mid: 바닥 칸에 맞춰 띄워 먹은 패가 보이게 한다
+  dlg.replaceChildren(...kids); locked = lock; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
 function close() { if (dlg.open) dlg.close(); }
 dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('close', () => { if (!locked) { locked = true; if (running) return; if (queued) render(queued); else ask(); } });
@@ -326,7 +329,9 @@ function ringUp(hand, floor) {
   cards.forEach((b, c) => { const i = rings.indexOf(E.mon(c)); b.style.setProperty('--ring', RING[E.plus(c) || i < 0 ? 0 : i]); b.classList.toggle('mate', i >= 0 && floor.includes(c)); });
 }
 function send(a) { if (sent) return; sent = a; noGlow(); close(); T.act(a); setTimeout(() => { if (sent === a && !running) waitHint(); }, 1200); }
-const waitHint = () => { $('#hint').textContent = '보냈어요. 방 만든 폰의 답을 기다리는 중'; };
+const waitHint = () => say('방 만든 폰의 답을 기다리는 중');
+// 지금 누가 무엇을 하는 중인지. 내 차례는 금색, 남의 차례는 그 사람 이름줄과 같은 빨간색
+function say(t, me) { const h = $('#hint'); h.textContent = t; h.className = (me ? 'me' : '') + (moveBtn.hidden ? '' : ' side'); h.style.marginTop = moveBtn.hidden || passBtn.hidden ? '' : '-50px'; /* 단추가 둘이면 그 위로 */ h.style.fontSize = Math.min(19, (G.W - 50 - (moveBtn.hidden ? 0 : 130)) / Math.max(t.length, 1) * 1.15) + 'px'; h.getAnimations().forEach(a => { a.cancel(); a.play(); }); }
 const refused = () => { sent = null; if (!running) { close(); bigHide(); layout(V); ask(); } }; // 판정하는 쪽이 받지 않으면 다시 묻는다
 // 판돈까지 새로 시작: 상대가 동의해야 한다
 let asking = 0; // 내가 다시 시작을 물은 판 번호
@@ -345,10 +350,11 @@ function ask() {
   const play = my && v.phase === 'play' && !sent;
   cards.forEach((b, c) => { const on = play && me.hand.includes(c); b.tabIndex = on ? 0 : -1; b.classList.toggle('can', on && (E.plus(c) || v.floor.some(x => E.mon(x) === E.mon(c)))); });
   ringUp(play ? me.hand : [], v.floor);
-  backBtn.hidden = !(v.phase === 'end' && peek === v.game); passBtn.hidden = !(play && me.bomb); passBtn.style.cssText = `right:8px;top:${G.capY[0] - 62}px`;
+  backBtn.hidden = !(v.phase === 'end' && peek === v.game); passBtn.hidden = !(play && me.bomb); passBtn.style.cssText = `right:8px;top:${G.capY[0] - 52}px`;
   passBtn.textContent = '뒤집기만 하기 ' + me.bomb;
-  h.textContent = v.phase === 'end' ? '' : my ? (play ? '패를 눌러 고르세요' : '') : v.phase === 'gostop' ? opp + ' 님이 고/스톱 고민 중' : v.phase === 'pick' ? opp + ' 님이 먹을 패를 고르는 중' : v.phase === 'kuk' ? opp + ' 님이 국진을 어디에 둘지 고르는 중' : v.phase === 'sell' ? opp + ' 님이 칠지 고르는 중' : v.phase === 'chong' ? opp + ' 님이 고르는 중' : '';
-  if (play && !askedTurn) { askedTurn = true; S.play('turn'); S.buzz(20); clearTimeout(nudge); nudge = setTimeout(() => { if (V === v && !sent && !document.hidden) { S.play('turn'); S.buzz([20, 80, 20]); h.textContent = '내 차례예요. 패를 눌러 고르세요'; } }, 20000); } if (!my) askedTurn = false;
+  const doing = { play: '패를 고르는 중', gostop: '고/스톱 고민 중', pick: '먹을 패를 고르는 중', kuk: '국진 둘 곳을 고르는 중', sell: '칠지 고르는 중', chong: '고르는 중' }[v.phase];
+  say(my ? play ? passBtn.hidden && moveBtn.hidden ? '내 차례! 패를 고르세요' : '내 차례!' : '' : doing ? `${opp} 님이 ${doing}` : '', my);
+  if (play && !askedTurn) { askedTurn = true; S.play('turn'); S.buzz(20); clearTimeout(nudge); nudge = setTimeout(() => { if (V === v && !sent && !document.hidden) { S.play('turn'); S.buzz([20, 80, 20]); say(h.textContent, true); } }, 20000); } if (!my) askedTurn = false;
   if (menuSoon) { menuSoon = false; $('#menuBtn').classList.remove('wait'); if (v.phase !== 'end' && v.reset == null) return $('#menuBtn').onclick(); } // 패가 움직이는 동안 누른 메뉴
   if (sent) return waitHint(); // 답을 기다리는 동안 듣지 않는 버튼을 보이지 않는다
   if (moveNow(v)) return;
@@ -359,7 +365,7 @@ function ask() {
   if (v.phase === 'pick' && my) {
     const two = el('div', 'two'), tips = E.advise(v, nm); S.play('ask');
     two.append(...tips.map(({ c, list, pick }) => { const b = el('button', pick ? 'pick' : ''); b.append(Object.assign(new Image(), { src: src(c), alt: name(c) }), el('span', '', kind(c)), ...(pick ? [el('b', '', '추천')] : []), ...list.map(t => el('small', '', t))); b.onclick = () => { S.play('lift'); send({ t: 'pick', card: c }); }; return b; }));
-    open([el('p', '', '어느 패를 먹을까요?' + (tips.some(t => t.pick) ? '' : ' 어느 쪽이든 비슷해요.')), two]);
+    open([el('p', '', '어느 패를 먹을까요?' + (tips.some(t => t.pick) ? '' : ' 어느 쪽이든 비슷해요.')), two], 'mid');
   } else if (v.phase === 'sell' && my) {
     const late = (v.me + 2) % v.p.length === v.lead, end = (v.lead + v.p.length - 1) % v.p.length; S.play('ask');
     open([el('p', 'ttl', '이번 판 칠까요?'), el('p', '', `선은 ${nm(v.lead)} 님. ` + (late ? `내가 치면 ${nm(end)} 님이 광을 팔고 쉽니다.` : `나와 다음 사람이 다 치면 ${nm(end)} 님이 광을 팔고 쉽니다.`) + ' 죽으면 돈을 내지도 받지도 않습니다.'),
@@ -370,8 +376,8 @@ function ask() {
       row(button(`${win}점으로 이기기`, 'red', () => send({ t: 'chong', stop: true })), button('이어서 치기', '', () => send({ t: 'chong' })))], true);
   } else if (v.phase === 'kuk' && my) {
     const d = el('div', 'show'), a = E.score(me).total, b = E.tally(me.cap, true).total; d.append(Object.assign(new Image(), { src: src(E.KUKJIN), alt: name(E.KUKJIN) })); S.play('ask');
-    open([el('p', 'ttl', '국진을 쌍피로 넘길까요?'), d, el('p', '', '한 번 넘기면 되돌릴 수 없어요. 열끗으로 두었다가 나중에 넘겨도 됩니다.'),
-      row(button(`쌍피로 (${b}점)`, 'red', () => send({ t: 'kuk', pi: true })), button(`열끗으로 (${a}점)`, '', () => send({ t: 'kuk' })))], true);
+    open([el('p', 'ttl', '국진을 쌍피로 넘길까요?'), d, el('p', '', '넘기면 못 되돌려요. 나중에 넘겨도 됩니다.'),
+      row(button(`쌍피로 (${b}점)`, 'red', () => send({ t: 'kuk', pi: true })), button(`열끗으로 (${a}점)`, '', () => send({ t: 'kuk' })))], 'mid');
   } else if (v.phase === 'gostop' && my) {
     const pi = E.canMove(me) && E.tally(me.cap, true).total; S.play('ask');
     open([...foes(v).filter(i => i !== v.out).sort((a, b) => slot(v, a) - slot(v, b)).map(i => foeBox(v, i)), myBox(v), el('p', 'ttl', `지금 스톱하면 ${won(E.settle(v, v.me).each.reduce((a, e) => a + (v.rule.debt ? e.points * v.rule.per : Math.min(e.points * v.rule.per, v.money[e.p])), 0))}`), el('p', '', me.go + 1 >= 3 ? `고를 부르면 ${me.go + 1}고, 이기면 점수가 ${2 ** (me.go - 1)}배` : '고를 부르면 이겼을 때 1점 더. 대신 지면 고박으로 ' + (v.p.length > 2 ? '다른 사람 몫까지 냅니다' : '2배')),
@@ -480,8 +486,8 @@ function choose(c) {
   const back = () => { close(); cards[c].classList.remove('hid'); bigHide(); ask(); }, show = el('div', 'show');
   const same = V.p[V.me].hand.filter(x => E.mon(x) === E.mon(c)), many = ['', '', '두', '세', '네'][same.length];
   bigHide(); show.append(...same.map(x => Object.assign(new Image(), { src: src(x), alt: name(x) })));
-  open([el('p', '', sp === 'bomb' ? `같은 월 ${many} 장으로 폭탄! 피 한 장을 뺏고 이기면 2배` : `같은 월 ${many} 장을 보여 주고 흔들면 이겼을 때 2배`), show,
-    row(button(sp === 'bomb' ? '폭탄' : '흔들기', 'red', () => go(sp)), button('그냥 내기', '', () => go())), row(button('다른 패 고르기', 'line', back))], true);
+  open([el('p', '', sp === 'bomb' ? `${many} 장으로 폭탄! 피 한 장 뺏고, 이기면 2배` : `같은 월 ${many} 장, 흔들고 이기면 2배`), show,
+    row(button(sp === 'bomb' ? '폭탄' : '흔들기', 'red', () => go(sp)), button('그냥 내기', '', () => go()), button('다른 패', 'line', back))], 'mid');
 }
 // 패가 움직이는 동안 눌러도 잊지 않고, 움직임이 끝나는 대로 넘긴다
 let moveSoon = false;

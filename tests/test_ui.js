@@ -46,7 +46,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
       } else if (s.t && s.t.length) {
         const c = s.t.find(x => x[2]) || s.t[0]; plays++; if (plays === 7) { await wait(400); await shot(p, '평상시'); }
         await p.mouse.move(c[0], c[1]); await p.mouse.down(); await wait(plays < 6 ? 260 : 20);
-        if (plays < 6) { const k = await p.evaluate(() => { const r = document.querySelector('#fly').getBoundingClientRect(); return { v: document.querySelector('#fly').style.visibility, w: r.width, W: innerWidth }; }); A.equal(k.v, 'visible'); A(k.w > k.W * .5, '고르는 패가 크게 보여야 함 ' + JSON.stringify(k)); need.big++; }
+        if (plays < 6) { const k = await p.evaluate(() => { const r = document.querySelector('#fly').getBoundingClientRect(); return { v: document.querySelector('#fly').style.visibility, w: r.width, W: innerWidth }; }); A.equal(k.v, 'visible'); A(k.w > k.W * .25, '고르는 패가 크게 보여야 함 ' + JSON.stringify(k)); need.big++; }
         if (plays === 2 || plays === 3) await shot(p, '고르기-' + names[i]);
         await p.mouse.up();
         if (plays === 4) { for (let q = 0; q < 6; q++) { await shot([X, Y][1 - i], '상대가-냄-' + q); } }
