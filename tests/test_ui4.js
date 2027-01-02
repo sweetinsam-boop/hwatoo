@@ -17,7 +17,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
   const T1 = s.lead; await R.click(`#cheers .who >> text="${names[T1]}"`); await R.click('#cheers .do >> text="화이팅"');
   await Promise.all(P.map(p => p.waitForSelector('.cheer >> text=화이팅!', { timeout: 5000 }))); A.match(await P[T1].textContent('.cheer'), new RegExp(names[r] + ' 님이 나에게')); A.match(await at(1).textContent('.cheer'), new RegExp(names[T1] + ' 님에게'));
   for (const [j, q] of P.entries()) await shot(q, '응원-' + names[j]);
-  await wait(2300); const fake = (seat, m) => X.evaluate(async ([seat, m]) => { const id = location.hash.slice(1), g = JSON.parse(localStorage['matgo:room:' + id]), n = await Net(id, [g.pid, ...g.guests.map(x => x.pid)][seat], () => {}, () => {}); await new Promise(r => setTimeout(r, 900)); await n.send(m); await new Promise(r => setTimeout(r, 400)); n.close(); }, [seat, m]);
+  await wait(2300); const fake = (seat, m) => X.evaluate(async ([seat, m]) => { const id = location.hash.slice(1), g = JSON.parse(localStorage['matgo:room:' + id]), up = {}, linked = new Promise(r => { up.ok = r; }), n = await Net(id, [g.pid, ...g.guests.map(x => x.pid)][seat], () => {}, on => on && up.ok()); await linked; await n.send(m); await new Promise(r => setTimeout(r, 400)); n.close(); }, [seat, m]);
   await fake(r, { t: 'c', k: 1, to: -1 }); A.equal(await X.locator('.cheer >> text=짝짝짝').count(), 1, '쉬는 사람의 응원은 보임'); await wait(2000);
   await fake((s.lead + 1) % 4, { t: 'c', k: 1, to: -1 }); A.equal(await X.locator('.cheer').count(), 0, '치는 사람이 보낸 응원은 받지 않음');
   await fake(r, { t: 'c', k: 99, to: 'x' }); await fake(r, { t: 'c', k: 2, to: 'x' }); A.match(await X.textContent('.cheer'), /모두에게/, '엉뚱한 자리는 모두에게로');
