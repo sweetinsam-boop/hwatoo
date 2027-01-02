@@ -332,6 +332,8 @@ function view(st, p) {
   return { ...st, me: p, p: st.p.map((_, i) => P(i)), deck: st.deck.length,
     ev: st.ev.map(e => e.e === 'draw' && e.p !== p ? { e: e.e, p: e.p } : e) }; // 상대가 받은 패는 보이지 않는다
 }
+// 고도리, 홍단, 청단, 초단을 몇 장 모았는지. cut: 남은 패를 다른 사람이 먹어 더는 모을 수 없음
+const sets = (st, p) => MISSIONS.slice(0, 4).map(([name, cs]) => ({ name, have: cs.filter(c => st.p[p].cap.includes(c)).length, cut: st.p.some((P, i) => i !== p && cs.some(c => P.cap.includes(c))) })).filter(s => s.have > (s.cut ? 1 : 0));
 // 고/스톱을 고를 때 알려 줄 상대 p의 점수와 위협. 보이는 것(먹은 패, 내 손패)만으로 따진다
 function threat(vw, p) {
   const P = vw.p[p], me = vw.p[vw.me], cap = P.cap, list = [], best = cs => Math.max(tally(cs, P.kuk).total, cs.includes(KUKJIN) ? tally(cs, true).total : 0);
@@ -366,6 +368,6 @@ function bot(vw) {
   }
   return best ? best.a : { t: 'pass' };
 }
-const api = { OPTS, has, RULE, MAX, SEATS, CARD, KUKJIN, plus, mon, tally, score, canMove, settle, deal, act, view, special, threat, bot };
+const api = { OPTS, has, RULE, MAX, SEATS, CARD, KUKJIN, plus, mon, tally, score, canMove, settle, deal, act, view, special, sets, threat, bot };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
