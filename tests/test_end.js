@@ -13,7 +13,7 @@ const A = require('assert'), rig = require('./rig.js');
     }, three);
     await X.reload(); await X.waitForSelector('#dlg .foe', { timeout: 15000 }); await rig.wait(400); await shot(X, '고스톱-' + (three ? 3 : 2));
     for (const p of [X, Y]) A.deepEqual((await p.$$eval('.sets:not([hidden]) span', n => n.map(x => x.textContent))).sort(), ['고도리 2/3', '청단 3점', '초단 1/3', '홍단 3점'].sort(), '두 폰 모두 족보 진행이 보임');
-    A.equal(await X.locator('.foe').count(), three ? 3 : 2); const foe = await X.locator('.foe').nth(1).textContent(); A(/지은 0점 · 손패 2장/.test(foe) && foe.includes('고도리 한 장 남음 (+5점)') && foe.includes('피 9장'), foe);
+    A.equal(await X.locator('.foe').count(), three ? 3 : 2); A(await X.locator('.foe').last().evaluate(x => x.classList.contains('mine')), '판처럼 내가 맨 아래'); const foe = await X.locator('.foe').nth(0).textContent(); A(/^상대지은 0점 손패 2장/.test(foe) && foe.includes('고도리 한 장 남음 (+5점)') && foe.includes('피 9장'), foe);
     A.equal(await X.locator('.strip img').count(), three ? 27 : 24); A(!(await X.textContent('#dlg')).includes('undefined')); // 먹은 패와 내 손패만, 상대 손패는 없음
     for (const t of ['고', '스톱']) { const b = await X.locator(`#dlg button:text-is("${t}")`).boundingBox(), h = await X.evaluate(() => innerHeight); A(b.y + b.height <= h, '단추가 보임'); }
     const fit = await X.evaluate(() => { const d = document.querySelector('#dlg'); return d.scrollHeight - d.clientHeight; }); if (!three) A(fit <= 0, '둘이 칠 때는 한 화면에 다 들어감 ' + fit);
