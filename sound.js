@@ -28,7 +28,7 @@ function env(t, peak, dur, attack = .001) {
   g.gain.exponentialRampToValueAtTime(.0001, t + dur); g.connect(out); return g;
 }
 function hiss(t, type, f, q, peak, dur, f2) {
-  const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise;
+  const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise; s.loop = true;
   b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + dur);
   s.connect(b).connect(env(t, peak, dur)); s.start(t, Math.random() * .5, dur + .02);
 }
@@ -65,7 +65,11 @@ const bank = {
   steal: t => { tone(t, 'triangle', 700, 260, .3, .16); hiss(t + .1, 'bandpass', 2400, 1, .4, .05); },
   good: () => tune('eAD', .08, .5), bad: () => tune('gdc', .13, .5),
   ask: () => tune('dA', .14, .4),
-  boom: t => { for (const d of [0, .07, .14]) slap(t + d, 1); drum(t + .16, 1); tone(t + .16, 'sine', 90, 30, 1, .6); },
+  boom: t => { // 터지는 "쾅", 이어지는 "우르르", 떨어지는 파편. 폰 스피커는 낮은 소리를 못 내서 중간 소리를 함께 채운다
+    hiss(t, 'highpass', 2200, .7, 1.2, .07); hiss(t, 'lowpass', 5500, .7, 2, 1.5, 130); hiss(t, 'bandpass', 750, .6, 1.8, .8, 200); hiss(t + .2, 'lowpass', 1100, .7, .9, 2.2, 90);
+    tone(t, 'sine', 150, 28, 1.3, .9); tone(t, 'triangle', 380, 48, .8, .35);
+    for (let i = 0; i < 7; i++) hiss(t + .3 + i * .09 + Math.random() * .05, 'bandpass', 900 + Math.random() * 1800, 2, .35 - i * .04, .06);
+  },
   shake: t => { for (let i = 0; i < 7; i++) hiss(t + i * .07, 'bandpass', 2600, 2, .45, .05); },
   go: (t, n) => { drum(t); drum(t + .22, .7); drum(t + .33); tune('deA' + (n > 2 ? 'DE' : ''), .11, .45); },
   win: t => { gong(t); drum(t); tune('deAgADE', .12, .5); }, lose: t => { gong(t, .3); tune('Agedca', .17, .4); },
