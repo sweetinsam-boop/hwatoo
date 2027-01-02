@@ -1,4 +1,4 @@
-@font-face{font-family:Brush;src:url(brush.woff2) format("woff2");font-display:block}
+@font-face{font-family:Brush;src:url(brush.woff2?v=30) format("woff2");font-display:block}
 :root{--wool:#31533f;--wool2:#284636;--band:#d9b25f;--hong:#d3181f;--ink:#1d1a16;--hanji:#f4ead3;--hanji2:#e4d5b3;--blue:#1b6f9e;
   --body:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
