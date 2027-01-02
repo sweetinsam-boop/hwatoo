@@ -114,7 +114,8 @@ const count = (cs, m) => cs.filter(c => mon(c) === m).length;
 // rule: {stake: 각자 시작 판돈, per: 1점에 얼마, n: 사람 수(없으면 2), debt: 돈이 떨어져도 마이너스로 계속, say: 세이클럽 룰, on: 따로 넣거나 뺀 룰}. 판돈이 바닥난 뒤에는 모두 처음 판돈으로 돌아간다
 const MAX = 1e8; // 판돈 한도
 const RULE = { stake: 10000, per: 100 };
-function deal(prev, rule = prev ? prev.rule : RULE, rand = rnd) {
+function deal(prev, rule = prev ? prev.next || prev.rule : RULE, rand = rnd) {
+  if (prev && !prev.over && !rule.debt && prev.money.some(m => m <= 0)) rule = { ...rule, debt: true }; // 이미 빚이 있으면 끝내기로 바꿀 수 없다
   const keep = prev && !prev.over, n = rule.n || 2, { hand: H, floor: F } = SEATS[n], all = [...Array(n).keys()];
   let d, floor, deck, gift;
   do {
@@ -276,20 +277,23 @@ function special(hand, floor, c, two) {
 // 두 사람의 행동. 규칙에 어긋나면 상태를 건드리지 않고 false.
 function act(st, p, a) {
   if (!a || typeof a !== 'object') return false;
+  // soft: 돈은 그대로 두고 룰만 다음 판부터(next) 바꾸자고 묻는 것
   // 처음부터 다시: 한 사람이 묻고(reset에 그 사람), 모두 reset을 보내면(yes) 다 준비된 것으로 보고 새로 돌린다
   if (a.t === 'reset') {
     if (st.reset != null && st.yes.includes(p)) return false;
     if (st.reset == null) { // 묻는 사람이 새 판돈을 함께 정할 수 있다
+      if (a.soft && (st.over || !a.rule)) return false;
       if (a.debt && !st.over) return false; // 파산한 자리에서 마이너스로 이어 치자고 묻기
       const r = a.rule, ok = x => Number.isInteger(x) && x > 0 && x <= MAX;
       if (r && !(ok(r.stake) && ok(r.per) && r.per <= r.stake)) return false;
-      st.reset = p; st.yes = []; st.newRule = r ? { ...st.rule, stake: r.stake, per: r.per, debt: !!r.debt, ...('say' in r && { say: !!r.say, on: picked(r.on) }) } : st.rule; st.owe = !!a.debt;
+      st.reset = p; st.yes = []; st.newRule = r ? { ...st.rule, stake: a.soft ? st.rule.stake : r.stake, per: r.per, debt: !!r.debt || !!a.soft && st.money.some(m => m <= 0), ...('say' in r && { say: !!r.say, on: picked(r.on) }) } : st.rule; st.owe = !!a.debt; st.soft = !!a.soft;
     }
     st.yes.push(p);
-    if (st.yes.length === st.p.length && st.owe) { // 못 낸 돈까지 마저 내고 다음 판으로
-      st.rule = { ...st.rule, debt: true }; st.over = false; st.ready = st.p.map(() => true);
+    if (st.yes.length === st.p.length && st.soft) { st.next = st.newRule; st.nextAt = st.v + 1; st.reset = null; }
+    else if (st.yes.length === st.p.length && st.owe) { // 못 낸 돈까지 마저 내고 다음 판으로
+      st.rule = { ...st.rule, debt: true }; if (st.next) st.next.debt = true; st.over = false; st.ready = st.p.map(() => true);
       for (const e of st.res.each || []) { st.money[e.p] -= e.owed - e.pay; st.money[st.res.w] += e.owed - e.pay; }
-    } else if (st.yes.length === st.p.length) { st.over = true; st.rule = st.newRule || st.rule; st.ready = st.p.map(() => true); st.first = rnd(st.p.length); }
+    } else if (st.yes.length === st.p.length) { st.over = true; st.next = null; st.rule = st.newRule || st.rule; st.ready = st.p.map(() => true); st.first = rnd(st.p.length); }
     st.v++; return true;
   }
   if (a.t === 'noreset') { if (st.reset == null) return false; st.reset = null; st.v++; return true; }

@@ -141,6 +141,15 @@ for (const [n, debt] of [[2], [3], [4], [2, true], [3, true], [4, true]]) {
   A(E.act(s, 0, { t: 'reset', rule: { stake: 777, per: 7, n: 3 } }) && s.rule.stake === 10000 && E.act(s, 1, { t: 'reset', rule: { stake: 5, per: 5 } }));
   let d; do d = E.deal(s); while (d.phase === 'end'); A.deepEqual([d.money, d.rule.per, d.p.length, d.over], [[777, 777], 7, 2, false]);
 }
+{ // 룰만 바꾸기: 모두 동의하면 치던 판은 그대로 두고 다음 판부터 바뀌며 돈과 배수는 이어진다
+  let s; do s = E.deal(null); while (s.phase === 'end'); s.money = [3000, 17000]; s.carry = 2; const R = { stake: 5, per: 5, debt: false, say: true, on: { mission: false, junk: true } }, hand = s.p[0].hand.slice(), t = s.turn;
+  A(!E.act(s, 0, { t: 'reset', soft: true }) && E.act(s, 0, { t: 'reset', soft: true, rule: R }) && E.act(s, 1, { t: 'noreset' }) && !s.next, '거절하면 그대로');
+  A(E.act(s, 0, { t: 'reset', soft: true, rule: R }) && !E.act(s, t, { t: 'play', card: s.p[t].hand[0] }) && E.act(s, 1, { t: 'reset' }));
+  A.deepEqual([s.reset, s.rule.say, s.ready, s.p[0].hand, s.nextAt], [null, undefined, [false, false], hand, s.v]); A.deepEqual(s.next, { stake: 10000, per: 5, debt: false, say: true, on: { mission: false } });
+  while (s.phase !== 'end') A(E.act(s, s.turn, E.bot(E.view(s, s.turn)))); if (!s.over) { const m = s.money.slice(), c = s.carry, d = E.deal(s); A(d.rule.say && !d.next && d.rule.per === 5); if (d.phase !== 'end') A.deepEqual([d.money, d.carry], [m, c]); }
+  let q; do q = E.deal(null, { stake: 100, per: 10, debt: true }); while (q.phase === 'end'); q.money = [-50, 250]; for (const p of [0, 1]) A(E.act(q, p, { t: 'reset', soft: true, rule: { stake: 100, per: 10, debt: false } })); A(q.next.debt, '빚이 있으면 끝내기로 못 바꿈');
+  for (const p of [0, 1]) E.act(q, p, { t: 'reset' }); A(q.next === null && q.over, '판돈까지 새로 시작하면 정해 둔 룰은 버린다'); let o; do o = E.deal(null); while (o.phase === 'end'); o.over = true; A(!E.act(o, 0, { t: 'reset', soft: true, rule: R }), '파산한 자리에서는 안 됨');
+}
 for (const n of [2, 3]) { // 파산한 자리에서 마이너스로 이어 치기: 못 낸 돈까지 정산하고 배수와 돈을 이어 간다
   let s; const rule = { stake: 100, per: 100, n }; do { s = E.deal(null, rule); while (s.phase !== 'end') E.act(s, s.turn, E.bot(E.view(s, s.turn))); } while (!s.over || s.res.owed === s.res.pay);
   const due = Array(n).fill(100); for (const e of s.res.each) { due[e.p] -= e.owed; due[s.res.w] += e.owed; }
