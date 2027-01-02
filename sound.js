@@ -15,6 +15,7 @@ S.unlock = () => {
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   if (ac.state !== 'running') ac.resume().catch(() => {});
+  prime();
 };
 // 아이폰은 말소리를 내고 나면 효과음을 멈춘 채로 둘 때가 있다. 다음에 누를 때까지 기다리지 않고 되살려 본다
 const revive = () => {
@@ -75,12 +76,15 @@ S.play = (name, n) => {
   const t = Date.now(); if (S.on && ac) revive().then(() => { if (ok() && Date.now() - t < 400) bank[name](ac.currentTime + .005, n); }); // 늦게 살아나면 지난 소리는 버린다
 };
 let talk = null; // 말이 끝나기 전에 치워지면 끝났다는 알림이 오지 않아 쥐고 있는다
-S.say = text => {
+let spoke = false; // 이 화면에서 말소리가 한 번이라도 시작됐는지
+S.say = (text, loud = vol) => {
   if (!S.on || !S.voice || !window.speechSynthesis) return;
-  const v = speechSynthesis.getVoices().find(v => /^ko/i.test(v.lang)); if (!v) return; // 한국어 음성이 없으면 말하지 않는다
-  const u = talk = new SpeechSynthesisUtterance(text); u.onend = u.onerror = revive; u.voice = v; u.lang = v.lang; u.rate = 1.15; u.volume = vol; u.pitch = 1.1;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  const s = speechSynthesis, v = s.getVoices().find(v => /^ko/i.test(v.lang)); if (!v) return; // 한국어 음성이 없으면 말하지 않는다
+  const u = talk = new SpeechSynthesisUtterance(text); u.onstart = () => { spoke = true; }; u.onend = u.onerror = revive; u.voice = v; u.lang = v.lang; u.rate = 1.15; u.volume = loud; u.pitch = 1.1;
+  if (s.speaking || s.pending) s.cancel(); s.speak(u); // 말하는 중이 아닌데 cancel을 부르면 바로 이은 말이 먹히는 브라우저가 있다
 };
+// 사파리는 누른 순간에 한 번 말한 뒤에야 "뻑!"처럼 저절로 나오는 말을 허락한다. 첫 누름에 들리지 않게 한 번 말해 둔다
+function prime() { if (!spoke && window.speechSynthesis && !speechSynthesis.speaking && !speechSynthesis.pending) S.say(' ', 0); }
 S.buzz = ms => { if (S.on && navigator.vibrate) navigator.vibrate(ms); };
 // 파일 없이 만든 소리가 실제로 나는지 시험에서 재 보려고 연다
 S.render = async name => {
