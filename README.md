@@ -52,7 +52,7 @@
 
 - 쪽, 따닥, 싹쓸이, 폭탄, 상대가 싼 뻑을 먹을 때: 한 장
 - 자기가 싼 뻑을 먹을 때(자뻑): 두 장
-- 손에 든 마지막 패로는 쪽, 따닥을 해도 뺏지 않고, 바닥이 비어도 싹쓸이가 아닙니다.
+- 손에 든 마지막 패로는 쪽, 따닥을 해도 뺏지 않고, 그때부터는 뒤집기만 남았어도 바닥이 빈 것을 싹쓸이로 치지 않습니다.
 
 ### 그 밖에
 
@@ -62,16 +62,17 @@
 
 ### 세이클럽 룰
 
-방을 만들 때 **규칙**에서 고르고, 치는 중에는 **판돈까지 새로 시작**에서 바꿉니다. 아래에 없는 것은 기본 규칙과 같습니다.
+방을 만들 때 **규칙**에서 기본이나 세이클럽 룰을 고르고, **룰 하나씩 넣고 빼기**에서 첫뻑 돈, 세 번 뻑, 피박 등 21가지를 따로 바꿉니다. 치는 중에는 메뉴의 **판돈까지 새로 시작**에서 바꿉니다. 아래에 없는 것은 기본 규칙과 같습니다.
 
 - **보너스 패**: 쌍피와 삼피를 한 장씩 넣어 50장으로 칩니다. 내면 피 한 장을 걷고 패를 한 장 받아 이어서 칩니다. 뒤집어서 나오면 갖고 한 장 더 뒤집습니다. 처음 바닥에 깔리면 선이 갖습니다.
 - **미션**: 한 바퀴 돈 뒤 더미 위에 나옵니다. 적힌 패(홍단, 청단, 초단, 고도리, 같은 월 네 장)를 모두 가진 채 이기면 2~4배입니다.
 - **두 장 폭탄**: 손에 두 장, 바닥에 같은 월 두 장이면 한꺼번에 먹습니다. **핵폭탄**: 앞사람이 방금 버린 패를 폭탄으로 먹으면 피 두 장을 걷습니다.
 - **총통**은 바로 이기거나(7점, 셋이면 3점) 이어서 칩니다. 세 번 싸도 같은 점수입니다.
+- **첫뻑 돈**: 첫 차례에 싸면 그 자리에서 7점 값(셋이면 3점 값씩)을 받고, 둘째, 셋째 차례까지 이어서 싸면 2배, 3배를 더 받습니다.
 - 피를 두 장 걷을 때 첫 장이 쌍피나 삼피면 한 장만 걷습니다.
 - 진 쪽에 피가 한 장도 없으면 피박이 아니고, 아무 패도 못 먹었으면 돈을 내지 않습니다. 나가리가 이어지면 8배까지입니다.
 
-옛 세이클럽 게임 서버(file.sayclub.co.kr)에도 올라 있던 피망 뉴맞고 안내([기본](https://board-static.pmang.com/images/pmang/nabi/html/guide/gostop5/gostop5_2_1.html), [피 걷기](https://board-static.pmang.com/images/pmang/nabi/html/guide/gostop5/gostop5_2_2.html), [미션](https://board-static.pmang.com/images/pmang/nabi/html/guide/gostop5/gostop5_2_4.html), [점수](https://board-static.pmang.com/images/pmang/nabi/html/guide/gostop5/gostop5_2_5.html))를 따랐습니다. 미션 배수 2~4배, 뒤집은 보너스 패의 처리, 셋이 칠 때의 적용은 안내에 없어 직접 정했습니다.
+옛 세이클럽 게임 서버(file.sayclub.co.kr)에도 올라 있던 피망 뉴맞고 안내([기본](https://board-static.pmang.com/images/pmang/nabi/html/guide/gostop5/gostop5_2_1.html), [피 걷기](https://board-static.pmang.com/images/pmang/nabi/html/guide/gostop5/gostop5_2_2.html), [미션](https://board-static.pmang.com/images/pmang/nabi/html/guide/gostop5/gostop5_2_4.html), [점수](https://board-static.pmang.com/images/pmang/nabi/html/guide/gostop5/gostop5_2_5.html))를 따랐습니다. 미션 배수 2~4배, 뒤집은 보너스 패의 처리, 셋이 칠 때의 적용은 안내에 없어 직접 정했습니다. 첫뻑 돈도 이 안내에는 없어 나무위키의 [고스톱](https://namu.wiki/w/고스톱), [맞고](https://namu.wiki/w/맞고) 문서를 따랐습니다.
 
 ### 셋이 칠 때
 
