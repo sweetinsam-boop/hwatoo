@@ -197,7 +197,7 @@ function afterPlay(st) { // pend: {c: 낸 패, take: 먹기로 한 바닥패, bo
     if (!plus(d)) break;
     capture(st, p, [d]); steal(st, p, 1, '보너스'); // 보너스 패가 나오면 갖고 한 장 더 뒤집는다
   }
-  const pi = !last(P) && has(st.rule, 'jjok'); // 쪽과 따닥에 피를 걷는지
+  const pi = P.hand.length && has(st.rule, 'jjok'); // 쪽과 따닥에 피를 걷는지
   const c = q.c, hit = c !== null && mon(d) === mon(c) && !q.done;
   if (hit) {
     const all = [c, d, ...same(st, c).filter(x => x !== d)];
@@ -220,7 +220,7 @@ function endTurn(st) {
   const p = st.turn, P = st.p[p];
   if (P.t !== undefined) P.t++; // 옛 판에는 없다
   st.pend = null; st.left = st.floor.includes(st.played) ? st.played : null; st.played = null; // left: 방금 짝 없이 버린 패
-  if (!st.floor.length && !last(P)) { say(st, { e: 'say', p, t: '싹쓸이' }); if (has(st.rule, 'jjok')) steal(st, p, 1, '싹쓸이'); } // 마지막 패로 바닥이 비는 것은 당연한 일이라 싹쓸이가 아니다
+  if (!st.floor.length && P.hand.length) { say(st, { e: 'say', p, t: '싹쓸이' }); if (has(st.rule, 'jjok')) steal(st, p, 1, '싹쓸이'); } // 손패를 다 낸 뒤 바닥이 비는 것은 당연한 일이라 싹쓸이가 아니다. 폭탄 뒤 뒤집기만 남았을 때도 같다
   // 국진을 막 먹었거나, 넘기면 날 수 있을 때는 쌍피로 넘길지 먼저 묻는다
   const now = score(P).total, up = s => s >= seat(st).win && s > P.goAt;
   if (canMove(P) && (!P.kukAsked || (!up(now) && up(tally(P.cap, true).total)))) { P.kukAsked = true; st.phase = 'kuk'; return; }
@@ -332,6 +332,24 @@ function view(st, p) {
   return { ...st, me: p, p: st.p.map((_, i) => P(i)), deck: st.deck.length,
     ev: st.ev.map(e => e.e === 'draw' && e.p !== p ? { e: e.e, p: e.p } : e) }; // 상대가 받은 패는 보이지 않는다
 }
+// 고/스톱을 고를 때 알려 줄 상대 p의 점수와 위협. 보이는 것(먹은 패, 내 손패)만으로 따진다
+function threat(vw, p) {
+  const P = vw.p[p], me = vw.p[vw.me], cap = P.cap, list = [], best = cs => Math.max(tally(cs, P.kuk).total, cs.includes(KUKJIN) ? tally(cs, true).total : 0);
+  const gone = [...vw.p.flatMap(x => x.cap), ...me.hand], free = CARD.map(c => c.id).filter(c => !gone.includes(c) && (!plus(c) || has(vw.rule, 'bonus')));
+  const now = best(cap), need = Math.max(seat(vw).win, P.goAt + 1), t = score(P), mine = score(me), pi = cap.includes(KUKJIN) ? tally(cap, true).pi : t.pi, left = cs => cs.filter(c => !cap.includes(c));
+  const near = cs => left(cs).length === 1 && free.includes(left(cs)[0]);
+  if (P.go) list.push(P.go + '고를 부른 상태');
+  MISSIONS.slice(0, 4).forEach(([name, cs], i) => { if (near(cs)) list.push(`${name} 한 장 남음 (+${i === 3 ? 5 : 3}점)`); });
+  const light = Math.max(0, ...free.filter(c => CARD[c].k === '광').map(c => best([...cap, c]) - now));
+  if (light) list.push(`광 ${t.gwang}장, 한 장 더 먹으면 +${light}점`);
+  if (pi > 7) list.push(`피 ${pi}장` + (pi < 10 ? ' (10장부터 점수)' : ''));
+  for (const [k, n] of [['열끗', t.yeol], ['띠', cap.filter(c => CARD[c].k === '띠').length]]) if (n > 3) list.push(`${k} ${n}장` + (n < 5 ? ' (5장부터 점수)' : ''));
+  const m = vw.mission; if (m && (near(m.cards) || !left(m.cards).length)) list.push(`미션 ${near(m.cards) ? '한 장 남음' : '다 모음'} (${m.x}배)`);
+  if (P.shake) list.push(`흔들기·폭탄 ${P.shake}번 (${2 ** P.shake}배)`);
+  if (has(vw.rule, 'pibak') && pi > 7 && mine.pi <= seat(vw).pibak && (mine.pi || !has(vw.rule, 'nopi'))) list.push(`내 피가 ${mine.pi}장이라 피박 위험`);
+  if (has(vw.rule, 'gwangbak') && !mine.gwang && (t.gwang > 2 || (t.gwang === 2 && light))) list.push('내 광이 없어 광박 위험');
+  return { score: now, need, one: now >= need || free.some(c => best([...cap, c]) >= need), list };
+}
 // 연습 상대: 지금 보이는 것만으로 가장 값나가는 짝을 고른다
 function bot(vw) {
   const me = vw.p[vw.me], val = c => ({ 광: 5, 열: 3, 띠: 3, 피: CARD[c].n * 1.5 })[CARD[c].k];
@@ -348,6 +366,6 @@ function bot(vw) {
   }
   return best ? best.a : { t: 'pass' };
 }
-const api = { OPTS, has, RULE, MAX, SEATS, CARD, KUKJIN, plus, mon, tally, score, canMove, settle, deal, act, view, special, bot };
+const api = { OPTS, has, RULE, MAX, SEATS, CARD, KUKJIN, plus, mon, tally, score, canMove, settle, deal, act, view, special, threat, bot };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

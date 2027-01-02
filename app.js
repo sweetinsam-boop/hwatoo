@@ -71,7 +71,7 @@ function layout(v, still) {
       const n = cnts[side][i], pi = i === 3 ? a.reduce((s, c) => s + (c === E.KUKJIN ? 2 : E.CARD[c].n), 0) : a.length;
       n.hidden = !a.length; n.textContent = ['광', '열', '띠', '피'][i] + ' ' + pi; n.classList.toggle('hot', pi >= [3, 5, 5, 10][i]);
       n.style.transform = `translate(${x}px,${side ? y + ch - 6 : y - 11}px)`;
-      if (i === 1 && !side && E.canMove(v.p[who]) && v.phase !== 'end') { mv = true; moveBtn.style.transform = `translate(${x}px,${y - 46}px)`; }
+      if (i === 1 && !side && E.canMove(v.p[who]) && v.phase !== 'end') { mv = true; moveBtn.style.transform = `translate(${x}px,${y - 54}px)`; }
       if (a.length) x += cw + (a.length - 1) * cw * .5 * k + 6;
     });
   }
@@ -235,6 +235,7 @@ function open(kids, low, lock = true) { dlg.className = low ? 'low' : ''; dlg.re
 function close() { if (dlg.open) dlg.close(); }
 dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('close', () => { if (!locked) { locked = true; if (running) return; if (queued) render(queued); else ask(); } });
+const stick = r => { r.classList.add('stick'); return r; }; // 내용이 길어 넘쳐도 늘 보이는 단추 줄
 const row = (...b) => { const r = el('div', 'row'); r.append(...b); return r; };
 const noGlow = () => { passBtn.hidden = true; cards.forEach(b => b.classList.remove('can')); }; // 금테는 ask()가 내 차례에만 다시 두른다
 function send(a) { if (sent) return; sent = a; noGlow(); close(); T.act(a); setTimeout(() => { if (sent === a && !running) waitHint(); }, 1200); }
@@ -281,21 +282,47 @@ function ask() {
       row(button(`쌍피로 (${b}점)`, 'red', () => send({ t: 'kuk', pi: true })), button(`열끗으로 (${a}점)`, '', () => send({ t: 'kuk' })))], true);
   } else if (v.phase === 'gostop' && my) {
     const s = E.score(me), pi = E.canMove(me) && E.tally(me.cap, true).total; S.play('ask');
-    open([el('h2', '', s.total + '점'), el('p', '', s.parts.map(p => p[0] + ' ' + p[1]).join(' · ')), el('p', '', me.go + 1 >= 3 ? `고를 부르면 ${me.go + 1}고, 이기면 점수가 ${2 ** (me.go - 1)}배` : '고를 부르면 이겼을 때 1점 더. 대신 지면 고박으로 ' + (v.p.length > 2 ? '다른 사람 몫까지 냅니다' : '2배')),
-      row(button('고', 'red big', () => send({ t: 'go' })), button('스톱', 'big', () => send({ t: 'stop' }))), ...(pi >= E.SEATS[v.p.length].win && pi > me.goAt ? [row(button(`국진을 쌍피로 넘기기 (${pi}점)`, 'line', () => send({ t: 'kuk', pi: true })))] : [])], true);
+    open([el('h2', 'sm', s.total + '점'), el('p', '', s.parts.map(p => p[0] + ' ' + p[1]).join(' · ')), el('p', 'ttl', `지금 스톱하면 ${won(E.settle(v, v.me).each.reduce((a, e) => a + (v.rule.debt ? e.points * v.rule.per : Math.min(e.points * v.rule.per, v.money[e.p])), 0))}`), (() => { const d = el('div', 'foe'); d.append(el('b', '', '내가 먹은 패와 손패'), strip(me), ...(me.hand.length ? [strip(me, me.hand.slice())] : [])); return d; })(), ...foes(v).sort((a, b) => E.threat(v, b).one - E.threat(v, a).one).map(i => foeBox(v, i)), el('p', '', me.go + 1 >= 3 ? `고를 부르면 ${me.go + 1}고, 이기면 점수가 ${2 ** (me.go - 1)}배` : '고를 부르면 이겼을 때 1점 더. 대신 지면 고박으로 ' + (v.p.length > 2 ? '다른 사람 몫까지 냅니다' : '2배')),
+      stick(row(button('고', 'red big', () => send({ t: 'go' })), button('스톱', 'big', () => send({ t: 'stop' })))), ...(pi >= E.SEATS[v.p.length].win && pi > me.goAt ? [row(button(`국진을 쌍피로 넘기기 (${pi}점)`, 'line', () => send({ t: 'kuk', pi: true })))] : [])], true);
   } else if (v.phase === 'end' && peek !== v.game) result(v);
+}
+function strip(P, hand) { // 먹은 패를 종류별로 작게 늘어놓는다. 내 것과 상대 것을 위아래로 견주어 보게
+  const g = hand ? [hand] : [[], [], [], []], d = el('div', hand ? 'strip one' : 'strip'); if (!hand) for (const c of P.cap) g[c === E.KUKJIN && P.kuk ? 3 : ORDER[E.CARD[c].k]].push(c);
+  g.forEach((a, i) => { if (!a.length && hand) return; const s = el('span', 'grp'), t = el('span', 'pics'); t.append(...a.sort((x, y) => x - y).map(c => Object.assign(new Image(), { src: src(c), alt: name(c) })));
+    s.append(t, el('small', '', (hand ? '손패' : ['광', '열', '띠', '피'][i]) + ' ' + (i === 3 ? a.reduce((n, c) => n + (c === E.KUKJIN ? 2 : E.CARD[c].n), 0) : a.length))); d.append(s); });
+  return d;
+}
+function foeBox(v, i) { // 고/스톱을 고를 때 상대의 점수와 위협
+  const t = E.threat(v, i), d = el('div', 'foe' + (t.one ? ' hot' : '')), h = el('b'); h.append(nm(i) + ' ', el('em', '', t.score + '점'), ` · 손패 ${v.p[i].hand}장`);
+  d.append(h, el('p', '', t.score >= t.need ? '다음 차례에 바로 날 수 있어요' : t.one ? '한 장만 더 먹어도 날 수 있어요' : `날 때까지 ${t.need - t.score}점 남음`), strip(v.p[i])); if (t.list.length) { const w = el('p', 'risk'); w.append(...t.list.map(x => el('span', '', x))); d.append(w); } return d;
+}
+// 결과를 한 줄씩 빠르게 세어 준다. 누르면 바로 다 보여 준다. rows: [줄, 세는 법]
+function countUp(rows, out) {
+  let n = 0, i = 0, end = false; const all = () => { end = true; rows.forEach(([r]) => r.classList.remove('wait')); out.textContent = rows.reduce((a, [, f]) => f ? f(a) : a, 0) + '점'; };
+  if (calm || document.hidden) return all();
+  rows.forEach(([r]) => r.classList.add('wait')); out.textContent = '0점'; dlg.addEventListener('pointerdown', all, { once: true });
+  (async () => {
+    await sleep(250);
+    for (const [r, f] of rows) {
+      if (end || !dlg.contains(r)) break;
+      r.classList.remove('wait'); const from = n; if (f) n = f(n);
+      if (n !== from) { S.play('take', 1); for (let k = 1; k <= 4 && !end; k++) { out.textContent = Math.round(from + (n - from) * k / 4) + '점'; await sleep(35); } out.animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], 120); }
+      await sleep(f ? 110 : 60);
+    }
+    dlg.removeEventListener('pointerdown', all); all();
+  })();
 }
 let nudge = 0, askedTurn = false, sounded = 0, peek = 0; // peek: 결과를 접고 판을 보는 중인 판 번호
 const backBtn = el('button', '', '결과 보기'); backBtn.id = 'backBtn'; backBtn.hidden = true; board.append(backBtn); backBtn.onclick = () => { peek = 0; backBtn.hidden = true; ask(); };
 function result(v) {
   const r = v.res, win = r.w === v.me, three = v.p.length > 2, opp = nm(foes(v)[0]), kids = [], broke = v.over ? v.p.map((_, i) => i).filter(i => !v.money[i]) : [];
   const title = r.w < 0 ? '나가리' : broke.includes(v.me) ? '판돈 소진' : win ? (v.over && !three ? '다 땄다!' : '이겼다!') : '졌다';
-  if (sounded !== v.game) { sounded = v.game; S.play(r.w < 0 ? 'bad' : win ? 'win' : 'lose'); if (win) S.buzz([40, 60, 120]); if (v.over) S.say(title.replace('!', '')); }
+  const first = sounded !== v.game, steps = [], out = el('p', 'count'); if (first) { sounded = v.game; S.play(r.w < 0 ? 'bad' : win ? 'win' : 'lose'); if (win) S.buzz([40, 60, 120]); if (v.over) S.say(title.replace('!', '')); }
   kids.push(el('h2', win ? 'red' : '', title));
   if (r.w < 0) v.over || kids.push(el('p', '', `승부가 나지 않았어요. 다음 판 점수는 ${v.carry}배입니다.`));
   else {
-    const t = el('table'), tr = (a, b, c) => { const x = el('tr', c); x.append(el('td', '', a), el('td', '', b)); t.append(x); }, mul = m => tr(m[0], 'x ' + m[1], 'x');
-    r.lines.forEach(l => tr(l[0], l[1] + '점')); r.mult.forEach(mul);
+    const t = el('table'), tr = (a, b, c, f) => { const x = el('tr', c); x.append(el('td', '', a), el('td', '', b)); t.append(x); steps.push([x, f]); }, mul = m => tr(m[0], 'x ' + m[1], 'x', n => n * m[1]);
+    kids.push(out); r.lines.forEach(l => tr(l[0], l[1] + '점', '', n => n + l[1])); r.mult.forEach(mul);
     if (!three) {
       const e = (r.each || [r])[0]; if (r.each) e.mult.forEach(mul); // each가 없으면 옛 판에서 저장한 결과
       tr(win ? '내가 얻은 점수' : nm(r.w) + ' 님이 얻은 점수', r.points + '점', 't'); tr(`1점에 ${won(v.rule.per)}`, won(r.owed)); if (r.pay < r.owed) tr('남은 돈만큼만', won(r.pay), 'x');
@@ -305,12 +332,16 @@ function result(v) {
       for (const e of r.each) tr(`${e.p === v.me ? '나' : nm(e.p)}: ` + (safe && !e.gobak ? '고박 덕에 안 냄' : [e.points + '점', ...e.mult.map(m => m[0]), e.gobak && '고박(대신 냄)', e.pay < e.owed && '남은 돈만큼만'].filter(Boolean).join(', ')), (e.pay ? '-' : '') + won(e.pay), e.gobak || e.pay < e.owed ? 'x' : '');
     }
     kids.push(t);
+    const o = el('table', 'others'); o.append(...v.p.map((P, i) => i).filter(i => i !== r.w).map(i => { // 진 사람들은 몇 점까지 모았는지
+      const s = E.score(v.p[i]), x = el('tr'), c = el('td', '', (i === v.me ? '나' : nm(i)) + ' '); c.append(el('small', '', s.parts.map(p => p[0] + ' ' + p[1]).join(', ') || `광 ${s.gwang}, 열끗 ${s.yeol}, 피 ${s.pi}장`)); x.append(c, el('td', '', s.total + '점')); steps.push([x]); return x; }));
+    kids.push(el('p', 'sub', '진 쪽 점수'), o);
   }
   const them = broke.filter(i => i !== v.me).map(i => nm(i) + ' 님'), all = (broke.includes(v.me) ? ['내'] : []).concat(them);
   kids.push(el('p', '', v.over ? `${all.join(', ')} 판돈이 다 떨어져 여기서 끝났어요.` : '남은 돈  ' + [v.me, ...foes(v)].map(i => `${i === v.me ? '나' : nm(i)} ${won(v.money[i])}`).join(', ')));
   const next = v.over ? `${won(v.rule.stake)}씩 들고 다시 시작` : '다음 판', ok = foes(v).filter(i => v.ready[i]).length, wait = (three ? foes(v).filter(i => !v.ready[i]).map(nm).join(', ') : opp) + ' 님을 기다리는 중';
   const b = button(v.ready[v.me] ? wait : next + (ok ? three ? ` (${ok}명 준비됨)` : ' (상대 준비됨)' : ''), 'red', () => { b.disabled = true; b.textContent = wait; send({ t: 'next' }); });
-  b.disabled = v.ready[v.me]; kids.push(row(b, button('판 보기', 'line peek', () => { peek = v.game; close(); ask(); }))); if (v.over) kids.push(row(button('마이너스로 이어서 치기', '', () => send({ t: 'reset', debt: true })))); kids.push(row(button('판돈까지 새로 시작', 'line', resetAsk), button('게임 나가기', 'line', leave))); open(kids, true);
+  b.disabled = v.ready[v.me]; kids.push(stick(row(b, button('판 보기', 'line peek', () => { peek = v.game; close(); ask(); })))); if (v.over) kids.push(row(button('마이너스로 이어서 치기', '', () => send({ t: 'reset', debt: true })))); kids.push(row(button('판돈까지 새로 시작', 'line', resetAsk), button('게임 나가기', 'line', leave))); open(kids, true);
+  if (r.w >= 0) { if (first) countUp(steps, out); else out.textContent = steps.reduce((a, [, f]) => f ? f(a) : a, 0) + '점'; }
 }
 
 /* ---------- 패 고르기: 누르면 크게, 옆으로 쓸면 다른 패, 떼면 냄 ---------- */
@@ -625,9 +656,9 @@ let menuSoon = false;
 $('#menuBtn').onclick = () => { if (!V || dlg.open && !running) return; if (running) { menuSoon = true; $('#menuBtn').classList.add('wait'); return; } open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(i > 1 ? '연습 상대2 이름' : '연습 상대 이름', i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), volume('효과음 크기', S), ...(net ? [volume('상대 목소리 크기', Voice), voiceState()] : []), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('게임 나가기', 'line', leave), button('닫기', 'red', close))], true, false); };
 const RULES = [
   ['점수가 나는 법', ['광 3장 3점(비광이 끼면 2점), 4장 4점, 5장 15점', '고도리(2월 · 4월 · 8월의 새) 5점', '홍단, 청단, 초단 각 3점', '열끗 5장, 띠 5장, 피 10장부터 1점이고 한 장 늘 때마다 1점씩', '9월 국진은 열끗인데 쌍피로 넘길 수 있음. 먹을 때 묻고, 나중에 "국진을 쌍피로"를 눌러도 됨. 넘기면 되돌릴 수 없고 상대가 피로 뺏어 갈 수 있음']],
-  ['고와 스톱', ['7점이 되면 고나 스톱을 고릅니다', '고 한 번에 1점씩 더하고, 3고부터 2배, 4배, 8배', '고를 부른 뒤 점수가 더 나야 다시 고르거나 멈출 수 있습니다']],
+  ['고와 스톱', ['7점이 되면 고나 스톱을 고릅니다', '고 한 번에 1점씩 더하고, 3고부터 2배, 4배, 8배', '고를 부른 뒤 점수가 더 나야 다시 고르거나 멈출 수 있습니다', '고를 때 지금 스톱하면 받을 돈, 내 패와 상대가 먹은 패, 상대 점수와 위협을 함께 보여 줍니다. 상대 손패는 보이지 않으니 먹은 패와 내 손패로만 따진 것입니다']],
   ['판돈', ['방을 만들 때 각자 판돈과 1점당 금액을 직접 적습니다', '이긴 점수만큼 돈이 오가고, 한쪽 돈이 다 떨어지면 거기서 끝납니다', '메뉴의 "판돈까지 새로 시작"으로 언제든 판돈을 새로 정하고 처음부터 칠 수 있습니다(모두 동의해야 합니다)', '모자라면 남은 돈까지만 냅니다', '"마이너스로 계속"을 고르면 돈이 떨어져도 끝나지 않고 빚으로 남습니다. 파산한 뒤에도 모두 동의하면 마이너스로 이어 칠 수 있습니다', '게임 안에서만 쓰는 돈입니다']],
-  ['피를 한 장 뺏는 경우', ['쪽: 낸 패를 뒤집은 패로 바로 먹음', '따닥: 같은 월 네 장을 한 번에 먹음', '싹쓸이: 바닥을 모두 비움', '폭탄: 손의 세 장과 바닥 한 장을 한꺼번에', '상대가 싼 뻑을 먹음(자기가 싼 것은 자뻑, 두 장)', '손에 든 마지막 패로는 쪽, 따닥을 해도 뺏지 않고, 바닥이 비어도 싹쓸이가 아닙니다']],
+  ['피를 한 장 뺏는 경우', ['쪽: 낸 패를 뒤집은 패로 바로 먹음', '따닥: 같은 월 네 장을 한 번에 먹음', '싹쓸이: 바닥을 모두 비움', '폭탄: 손의 세 장과 바닥 한 장을 한꺼번에', '상대가 싼 뻑을 먹음(자기가 싼 것은 자뻑, 두 장)', '손에 든 마지막 패로는 쪽, 따닥을 해도 뺏지 않고, 그때부터는 뒤집기만 남았어도 바닥이 빈 것을 싹쓸이로 치지 않습니다']],
   ['2배가 되는 경우', ['흔들기, 폭탄: 한 번마다 2배', '피박: 이긴 쪽이 피로 점수를 냈고 진 쪽 피가 7장 이하', '광박: 이긴 쪽이 광으로 점수를 냈고 진 쪽에 광이 없음', '멍따: 열끗 7장 이상', '고박: 고를 부른 사람이 짐', '나가리 다음 판']],
   ['셋이 칠 때', ['7장씩 들고 바닥에 6장을 깝니다. 3점부터 날 수 있습니다', '진 두 사람이 각자 냅니다. 피박(피 5장 이하)과 광박은 걸린 사람만 2배', '고박: 고를 부르고 지면 2배가 아니라 다른 사람 몫까지 혼자 냅니다', '쪽, 따닥, 싹쓸이, 폭탄, 뻑 먹기는 두 사람에게서 한 장씩(자뻑은 두 장씩) 뺏습니다', '한 사람이라도 돈이 떨어지면 끝납니다', '광팔이와 독박은 없습니다']],
   ['음성채팅', ['아래 마이크 단추를 누르면 켜지고, 다시 누르면 내 마이크만 꺼집니다. 상대 말소리는 메뉴의 "상대 소리 끄기"로 끄고, 완전히 끄려면 메뉴의 "음성채팅 끄기"', '상대도 켜야 서로 들립니다. 말소리는 서버에 저장하지 않고 폰끼리 바로 주고받습니다', '둘 다 이동통신이면 안 이어질 수 있습니다. 한쪽이 와이파이를 쓰면 나아질 수 있습니다', '마이크 감도는 저절로 맞춰집니다. 내 목소리보다 작은 옆사람 소리는 거르고, 하울링이 나면 잠깐 막습니다', '같은 자리에서 치면 한 사람만 켜는 것이 가장 깨끗합니다', '이어폰을 쓰면 게임 소리가 상대에게 덜 섞입니다']],

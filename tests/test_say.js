@@ -26,6 +26,12 @@ s = blank({ p: [{ cap: [...pi10, 1, 5, 9] }, { cap: [22] }], mission: m }); A.eq
 s.p[1].cap = [21, 1]; s.p[0].cap = [...pi10, 5, 9]; A.equal(E.settle(s, 0).points, 1, '뺏기면 미션 실패');
 // 많은 판: 패 50장이 늘 하나씩, 더미가 모자라지 않고, 돈의 합이 그대로, 미션은 한 바퀴 뒤에 한 번
 const N = +process.argv[2] || 6000, got = {};
+// 고/스톱 때 상대의 위협: 보이는 패만으로 따지고, 내가 쥔 패나 이미 먹힌 패는 빼고 센다
+{ const see = (foe, hand = [], cap = []) => E.threat(E.view(blank({ p: [{ hand, cap }, { hand: [2, 3], ...foe }] }), 0), 1);
+  let t = see({ cap: [4, 12] }); A(t.list.includes('고도리 한 장 남음 (+5점)')); A(!t.one); A(!see({ cap: [4, 12] }, [29]).list.length); A(!see({ cap: [4, 12] }, [], [29]).list.length);
+  t = see({ cap: [4, 12, 1, 5, 9] }); A.equal(t.score, 3); A(t.one, '고도리면 8점'); t = see({ cap: [0, 8] }); A(t.list.includes('광 2장, 한 장 더 먹으면 +3점') && t.list.includes('내 광이 없어 광박 위험'));
+  A(!see({ cap: [0, 8] }, [], [28]).list.some(x => /광박/.test(x))); t = see({ cap: [2, 3, 6, 7, 10, 11, 14, 15], go: 1, goAt: 9, shake: 1 }, [], [18]); A.equal(t.need, 10); A.deepEqual(t.list, ['1고를 부른 상태', '피 8장 (10장부터 점수)', '흔들기·폭탄 1번 (2배)', '내 피가 1장이라 피박 위험']);
+}
 // 첫뻑 돈: 첫 차례부터 이어서 싼 것만, 그 자리에서 받는다
 const pp = (on, t, ppeok, money = [10000, 10000]) => { const s = blank({ rule: { ...rule, on }, money, floor: [1, 20], deck: [30, 2], p: [{ hand: [0, 40], t, ppeok }, { hand: [9, 13], t }] }); A(E.act(s, 0, { t: 'play', card: 0 })); return s; };
 const tips = s => s.ev.filter(e => e.e === 'tip').map(e => [e.t, e.pay]);
