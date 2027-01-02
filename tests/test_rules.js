@@ -35,6 +35,8 @@ A(E.act(s, 0, { t: 'play', card: 1 })); A.equal(s.p[0].cap.length, 5);
 s = blank({ p: [{ hand: [2, 20] }, { hand: [9], cap: [6] }], floor: [0, 1, 30], deck: [3] });
 A(E.act(s, 0, { t: 'play', card: 2 })); A.equal(s.phase, 'pick'); A(!E.act(s, 0, { t: 'pick', card: 30 })); A(E.act(s, 0, { t: 'pick', card: 0 }));
 A.deepEqual(said(s), ['따닥']); A.equal(s.p[0].cap.length, 5);
+// 폭탄 뒤 손패를 다 내고 뒤집기만 남았으면, 마지막 패로도 뒤집기로도 싹쓸이가 아님
+for (const pass of [false, true]) { s = blank({ p: [{ hand: pass ? [] : [0], bomb: 2, cap: [] }, { hand: [9, 12], cap: [6, 7] }], floor: pass ? [5] : [1, 5], deck: [30, 4] }); A(E.act(s, 0, pass ? { t: 'pass' } : { t: 'play', card: 0 })); A.equal(s.floor.length, 0); A.deepEqual(said(s), []); A.equal(s.p[1].cap.length, 2); }
 // 싹쓸이. 마지막 장으로 바닥이 비는 것은 싹쓸이가 아님
 for (const [extra, n] of [[[20], 5], [[], 4]]) {
   s = blank({ p: [{ hand: [2, ...extra] }, { hand: [9], cap: [6] }], floor: [3, 15], deck: [14] });

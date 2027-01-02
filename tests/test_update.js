@@ -14,8 +14,8 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
   rig.html = t => t.replaceAll('?v=' + now, '?v=' + (now + 1)); for (const p of P) await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await wait(2500); for (const p of P) A(await p.evaluate(() => window.old), '판 중간에는 바꾸지 않음');
   // 판을 끝낸 상태로 만들고 둘 다 "다음 판"을 누른다
+  for (let calm = 0; calm < 3; await wait(500)) if (await X.isVisible('#dlg[open]')) { calm = 0; await X.evaluate(() => document.querySelector('#dlg[open] button')?.click()); } else calm++; // 나눠 준 패에 따라 고르는 창이 떠 있을 수 있다
   const game = (await st()).game; await X.evaluate(() => { const k = 'matgo:room:' + location.hash.slice(1), e = Engine.act; Engine.act = (st, p, a) => { Engine.act = e; Object.assign(st, { phase: 'end', pend: null, res: { w: -1 }, first: 0, v: st.v + 1, ready: [false, false] }); return true; }; });
-  for (let i = 0; i < 10 && await X.isVisible('#dlg[open]'); i++) { await X.evaluate(() => document.querySelector('#dlg[open] button')?.click()); await wait(400); } // 나눠 준 패에 따라 고르는 창이 떠 있을 수 있다
   await X.click('#menuBtn'); await X.click('text=판돈까지 새로 시작'); await X.click('#dlg .btn.red'); // 아무 행동이나 보내 끝난 판을 띄운다
   for (const p of P) await p.waitForSelector('#dlg button:text-matches("^다음 판")', { timeout: 15000 }); await Y.click('#dlg button:text-matches("^다음 판")'); await Y.waitForFunction(() => !window.old && document.querySelector('#start').hidden, null, { timeout: 20000 });
   await X.click('#dlg button:text-matches("^다음 판")'); await X.waitForFunction(() => !window.old && document.querySelector('#start').hidden, null, { timeout: 20000 });

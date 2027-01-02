@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .cnt.hot{background:var(--band);color:var(--ink)}
 #hint{position:absolute;left:50%;translate:-50%;white-space:nowrap;padding:2px 12px;border-radius:12px;background:#1b3226e6;font-size:14px;font-weight:600;pointer-events:none;z-index:70}#hint:empty{display:none}
 #passBtn,#moveBtn,#backBtn{position:absolute;z-index:75;background:var(--band);color:var(--ink);border:0;border-radius:8px;font-weight:700;padding:0 14px;min-height:44px;box-shadow:0 2px 0 #7d6229}
-#moveBtn{left:0;top:0;min-height:36px;padding:0 10px;font-size:13px}
+#moveBtn{left:0;top:0;min-height:44px;padding:0 12px;font-size:15px}
 #passBtn[hidden],#moveBtn[hidden],#backBtn[hidden],#goal[hidden]{display:none}#backBtn{left:50%;translate:-50%;bottom:14px;z-index:90}#menuBtn.wait{background:var(--band);color:var(--ink)}
 /* 세이클럽 룰의 미션 */
 #goal{position:absolute;left:0;top:0;z-index:62;background:var(--ink);border:1px solid var(--band);border-radius:6px;padding:2px 1px;text-align:center;font-size:12px;font-weight:700;line-height:1.3;pointer-events:none}#goal b,#goal small{display:block;font-size:11px}#goal b{color:#ffd34d}#goal.lost{opacity:.6}
@@ -93,3 +93,9 @@ tr.x td{color:var(--hong)}tr.t td{font-size:20px;font-weight:700;border-bottom:0
 .sw{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:16px}.sw input{width:24px;height:24px;accent-color:var(--hong)}.sw input[type=range]{width:52%;height:32px;margin:0}
 @media (orientation:landscape) and (max-height:480px){body::after{content:"휴대폰을 세로로 돌려 주세요";position:fixed;inset:0;z-index:999;background:var(--wool);display:grid;place-items:center;font-size:20px;font-weight:700}}
 @media (prefers-reduced-motion:reduce){.fan img,#board.jolt{animation:none}}
+.opts{margin-top:10px;text-align:left}.opts summary{min-height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}.opts .sw{gap:14px;padding:7px 0;border-top:1px solid #fff2;margin:0}.opts small{display:block;font-size:13px;line-height:1.4;opacity:.8}.opts input{flex:none}
+.foe{background:#1d1a160f;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px}.foe.hot{background:#b3202018;box-shadow:inset 0 0 0 2px var(--hong)}.foe em{font-style:normal;font-size:20px}.foe p{text-align:left;margin:2px 0}.foe.hot p{color:var(--hong);font-weight:700}
+.count{font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.wait{opacity:0}tr{transition:opacity .1s}dialog .sub{margin:10px 0 0;text-align:left;font-size:13px;opacity:.75}.others td{padding:3px 2px;font-size:15px}.others small{opacity:.75}
+.strip{display:grid;grid-template-columns:3fr 3fr 4fr 5fr;gap:6px;margin-top:3px}.strip.one{grid-template-columns:1fr}.grp{min-width:0;display:flex;flex-direction:column;justify-content:flex-end}.grp small{font-size:12px;line-height:1.25;font-weight:700}.pics{display:flex;height:31px}.pics img{width:19px;height:31px;border-radius:2px;flex:0 0 19px}.pics img:not(:last-child){flex:0 1 19px;min-width:0;object-fit:cover;object-position:left}
+dialog h2.sm{font-size:44px}.risk{display:flex;flex-wrap:wrap;gap:3px 5px}.risk span{background:#1d1a1614;border-radius:6px;padding:1px 7px;font-size:13px;font-weight:600}.foe.hot .risk{color:var(--ink)}.foe+.foe{margin-top:6px}.stick .big{min-height:64px}
+.stick{position:sticky;bottom:-10px;box-shadow:0 8px var(--hanji);background:var(--hanji);padding:8px 0;margin-top:6px!important;z-index:1}
