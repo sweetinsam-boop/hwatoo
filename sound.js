@@ -70,6 +70,8 @@ const bank = {
     tone(t, 'sine', 150, 28, 1.3, .9); tone(t, 'triangle', 380, 48, .8, .35);
     for (let i = 0; i < 7; i++) hiss(t + .3 + i * .09 + Math.random() * .05, 'bandpass', 900 + Math.random() * 1800, 2, .35 - i * .04, .06);
   },
+  set: t => { gong(t, .25); tune('aCDEA', .07, .5); for (let i = 0; i < 6; i++) tone(t + .1 + i * .05, 'sine', 1800 + i * 260, 1750 + i * 260, .12, .3); },
+  coins: t => { for (let i = 0; i < 12; i++) { const f = 2100 + Math.random() * 1500; tone(t + i * .07, 'sine', f, f * .98, .22, .16); tone(t + i * .07, 'sine', f * 1.5, f * 1.48, .1, .1); } },
   shake: t => { for (let i = 0; i < 7; i++) hiss(t + i * .07, 'bandpass', 2600, 2, .45, .05); },
   go: (t, n) => { drum(t); drum(t + .22, .7); drum(t + .33); tune('deA' + (n > 2 ? 'DE' : ''), .11, .45); },
   win: t => { gong(t); drum(t); tune('deAgADE', .12, .5); }, lose: t => { gong(t, .3); tune('Agedca', .17, .4); },

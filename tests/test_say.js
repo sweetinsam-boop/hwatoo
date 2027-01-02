@@ -3,11 +3,12 @@ const A = require('assert'), E = require('../engine.js'), rule = { ...E.RULE, sa
 const blank = o => ({ game: 1, turn: 0, lead: 0, phase: 'play', floor: [], deck: [], ppeokBy: {}, carry: 1, rule, money: [10000, 10000], over: false, pend: null, res: null, turns: 9,
   ready: [false, false], ev: [], evBase: 0, v: 1, ...o, p: [0, 1].map(i => ({ hand: [], cap: [], bomb: 0, go: 0, goAt: 0, shake: 0, ppeok: 0, ...(o.p || [])[i] })) });
 // 보너스 패를 내면 피 한 장과 새 패를 받고 차례가 이어진다. 상대에게는 받은 패를 알리지 않는다
-let s = blank({ p: [{ hand: [20, 49] }, { hand: [9, 10], cap: [6, 47] }], floor: [30], deck: [14, 3] });
+let s = blank({ rule: { ...rule, on: { plus: true } }, p: [{ hand: [20, 49] }, { hand: [9, 10], cap: [6, 47] }], floor: [30], deck: [14, 3] });
 A(!E.act(s, 0, { t: 'play', card: 49, how: 'bomb' })); A(E.act(s, 0, { t: 'play', card: 49 })); A.deepEqual([s.p[0].hand, s.p[0].cap, s.turn, s.phase, s.floor], [[3, 20], [49, 6], 0, 'play', [30]]);
 A.equal(E.view(s, 0).ev.at(-1).card, 3); A.equal(E.view(s, 1).ev.at(-1).card, undefined); A.equal(E.tally([49, 48], false).pi, 5);
+s = blank({ p: [{ hand: [20, 49] }, { hand: [9, 10], cap: [6, 47] }], floor: [30], deck: [14, 3] }); A(E.act(s, 0, { t: 'play', card: 49 })); A.deepEqual([s.p[0].hand, s.p[0].cap, s.p[1].cap, s.turn], [[3, 20], [49], [6, 47], 0], '세이클럽 룰에서도 상대 피는 걷지 않음');
 // 뒤집어서 나오면 갖고 한 장 더 뒤집는다
-s = blank({ p: [{ hand: [20, 3] }, { hand: [9, 10], cap: [6] }], floor: [30], deck: [14, 41, 48] }); A(E.act(s, 0, { t: 'play', card: 20 })); A.deepEqual([s.p[0].cap, s.floor.length, s.turn], [[48, 6], 3, 1]);
+s = blank({ p: [{ hand: [20, 3] }, { hand: [9, 10], cap: [6] }], floor: [30], deck: [14, 41, 48], rule: { ...rule, on: { plus: true } } }); A(E.act(s, 0, { t: 'play', card: 20 })); A.deepEqual([s.p[0].cap, s.floor.length, s.turn], [[48, 6], 3, 1]);
 // 두 장 폭탄: 뒤집기만 하는 차례는 한 번
 s = blank({ p: [{ hand: [0, 1, 20] }, { hand: [9, 10], cap: [6] }], floor: [2, 3, 30], deck: [14, 41] }); A(E.act(s, 0, { t: 'play', card: 0, how: 'bomb' })); A.deepEqual([s.p[0].bomb, s.p[0].shake, s.p[0].cap.length], [1, 1, 5]);
 A(!E.act(blank({ rule: E.RULE, p: [{ hand: [0, 1, 20] }], floor: [2, 3] }), 0, { t: 'play', card: 0, how: 'bomb' }), '기본 룰에는 없음');
@@ -56,7 +57,7 @@ A.deepEqual(tips(pp({}, 1, 0)), []); A.deepEqual(tips(pp({ first: false }, 0, 0)
   const s = E.deal(null, rule); A(E.act(s, 0, { t: 'reset', rule: { stake: 5000, per: 100, say: false, on: { first: true, mission: 'x', nope: true } } })); A(E.act(s, 1, { t: 'reset' })); A.deepEqual(s.rule.on, { first: true }); A(E.has(s.rule, 'first') && !E.has(s.rule, 'mission'));
 }
 const mix = () => Object.fromEntries(E.OPTS.filter(() => Math.random() < .5).map(o => [o[0], Math.random() < .5])); // 아무렇게나 섞어도 끝까지 쳐지는지
-for (const n of [2, 3]) for (const say of [true, false]) for (const on of [{}, mix(), mix(), mix()]) {
+for (const n of [2, 3]) for (const say of [true, false]) for (const on of [{}, { bonus: true, plus: true }, mix(), mix()]) {
   let st = E.deal(null, { stake: 1e6, per: 100, n, debt: true, say, on }); const plusOn = E.has(st.rule, 'bonus');
   for (let g = 0; g < N; g++) {
     for (let k = 0; st.phase !== 'end'; k++) {
