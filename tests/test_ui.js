@@ -5,6 +5,12 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
   const { open, shot, errs, heard, kick, url, real } = await rig(), shots = rig.shots;
   const X = await open('방장', url); await X.fill('input', '영한'); await shot(X, '1-첫화면');
   // 만들어 낸 소리마다 실제로 들을 만한 크기가 나오는지
+  // 붓글씨 글꼴에 화면의 한글이 모두 들어 있다: 없는 글자는 뒤에 적은 글꼴로 그려져 너비가 달라진다
+  A.deepEqual(await X.evaluate(async () => {
+    await document.fonts.load('100px Brush', '국'); const g = document.createElement('canvas').getContext('2d'), w = (c, f) => { g.font = '100px ' + f; return g.measureText(c).width; };
+    const all = (await Promise.all(['app.js', 'engine.js', 'index.html'].map(f => fetch(f).then(r => r.text())))).join(''), alone = w('국', 'Brush');
+    return [[...new Set(all.match(/[가-힣]/g))].filter(c => w(c, 'Brush') === w(c, 'NoSuchFont') || w(c, 'Brush, monospace') !== w(c, 'Brush')).join(''), alone !== w('국', 'NoSuchFont')];
+  }), ['', true], '붓글씨 글꼴에 없는 글자');
   const loud = await X.evaluate(async () => { const o = {}; for (const n of Sound.names) o[n] = +(await Sound.render(n)).toFixed(2); return o; });
   for (const n in loud) A(loud[n] > .03, '소리가 안 남: ' + n); console.log('소리 크기', JSON.stringify(loud));
   const money = async (a, b) => { await X.fill('.stakes label:nth-child(1) input', a); await X.fill('.stakes label:nth-child(2) input', b); }; // 직접 적는 판돈
