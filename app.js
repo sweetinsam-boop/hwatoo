@@ -129,8 +129,9 @@ async function slam(c, hit) { // 내리꽂기
   cards[c].classList.remove('hid'); bigHide(); S.play(hit ? 'hit' : 'slap'); S.buzz(hit ? 25 : 12);
   board.classList.remove('jolt'); void board.offsetWidth; board.classList.add('jolt');
 }
-async function shout(t, speak) {
-  const s = $('#shout'); s.textContent = t; s.style.fontSize = Math.min(innerWidth / (t.length * .62 + .6), 150) + 'px'; if (speak !== false) S.say(t);
+const GO = ['', '원', '투', '쓰리', '포', '파이브', '식스', '세븐', '에잇', '나인', '텐']; // 화면에는 1고, 말로는 원고
+async function shout(t, speak = t) {
+  const s = $('#shout'); s.textContent = t; s.style.fontSize = Math.min(innerWidth / (t.length * .62 + .6), 150) + 'px'; S.say(speak);
   await anim(s, [{ opacity: 0, transform: 'scale(2.6) rotate(-9deg)' }, { opacity: 1, transform: 'scale(.94) rotate(-5deg)', offset: .18 }, { opacity: 1, transform: 'scale(1) rotate(-5deg)', offset: .78 }, { opacity: 0, transform: 'scale(1.06) rotate(-5deg)' }], { duration: 950, easing: 'ease-out' });
 }
 
@@ -200,7 +201,7 @@ async function showEvent(v, e) {
     redo(v, e); layout(v); S.play('good'); const d = el('div', 'show'); d.append(...e.m.cards.map(c => Object.assign(new Image(), { src: src(c), alt: name(c) })));
     S.say('미션'); open([el('h2', 'red', '미션'), d, el('p', 'ttl', `${e.m.name} 모으고 이기면 ${e.m.x}배`)]); await sleep(1900); return close();
   }
-  if (e.e === 'go') { redo(v, e); layout(v); S.play('go', e.n); return shout(e.n + '고!'); }
+  if (e.e === 'go') { redo(v, e); layout(v); S.play('go', e.n); return shout(e.n + '고!', (GO[e.n] || e.n) + '고!'); }
   if (e.e === 'stop') { S.play('ask'); return shout('스톱!'); }
   redo(v, e);
 }
