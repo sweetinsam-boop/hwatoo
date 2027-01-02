@@ -31,9 +31,9 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .card{position:absolute;left:0;top:0;padding:0;border:0;background:none;transform-origin:0 0;transition:transform .34s cubic-bezier(.3,.9,.4,1),filter .2s;border-radius:6%/4%}
 .card img{display:block;width:100%;height:100%;border-radius:6%/4%;box-shadow:0 1px 2px #0009,0 2px 5px #0005;pointer-events:none}
 .card.still{transition:none}.card.hid{visibility:hidden}.card.dim{filter:brightness(.5)}
-.card.pair img{box-shadow:0 0 0 2px #ffd34d,0 0 12px 3px #ffd34dcc}
-/* 내 차례에 바닥과 짝이 맞는 손패 */
-.card.can img{box-shadow:0 0 0 3px #ffd34d,0 0 10px 3px #ffd34d99}
+.card.pair img{box-shadow:0 0 0 3px var(--ring),0 0 14px 5px var(--ring)}
+/* 내 차례에 서로 짝이 맞는 손패와 바닥 패 */
+.card.can img,.card.mate img{box-shadow:0 0 0 3px var(--ring),0 0 8px 3px var(--ring)}
 .pile{position:absolute;border-radius:5px;background:#c4161c;border:2px solid #f4ead3;box-shadow:0 1px 3px #0009}
 .pile::after,.back::after{content:"";position:absolute;inset:8%;border:1px solid #f4ead388;border-radius:3px;background:repeating-linear-gradient(45deg,#0000 0 5px,#0002 5px 10px)}
 #deckN{position:absolute;text-align:center;font-weight:700;font-size:14px;z-index:60;text-shadow:0 1px 2px #000}
@@ -104,3 +104,4 @@ dialog h2.sm{font-size:44px}.risk{display:flex;flex-wrap:wrap;gap:3px 5px}.risk 
 .stick{position:sticky;bottom:-10px;box-shadow:0 8px var(--hanji);background:var(--hanji);padding:8px 0;margin-top:6px!important;z-index:1}
 .sets{position:absolute;right:6px;z-index:60;display:flex;flex-direction:column;gap:2px;align-items:flex-end;pointer-events:none}.sets[hidden]{display:none}.sets span{font-size:12px;line-height:16px;font-weight:700;padding:0 6px;border-radius:4px;background:#1b3226e6;color:var(--hanji);white-space:nowrap}.sets .near{background:var(--hong);color:#fff}.sets .done{background:var(--band);color:var(--ink)}.sets .cut{opacity:.6;text-decoration:line-through}
 .capBtn{position:absolute;left:0;width:100%;z-index:65;background:none;border:0;padding:0}.capBtn[hidden]{display:none}.spread h3{margin:8px 0 4px;font-size:15px}.fan4{display:flex;flex-wrap:wrap;gap:5px}.fan4 img{width:calc((100% - 25px)/6);border-radius:6%/4%;box-shadow:0 1px 4px #0006}
+.card[data-tag]:not([data-tag=""])::after{content:attr(data-tag);position:absolute;left:50%;bottom:-2px;translate:-50%;font:700 11px/16px var(--body);padding:0 5px;border-radius:4px;background:var(--hong);color:#fff;box-shadow:0 0 0 1px #fff;white-space:nowrap;pointer-events:none}.card[data-where=hand][data-tag="죽은"]::after{background:#4a4a4a}

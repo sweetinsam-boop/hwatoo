@@ -56,7 +56,7 @@ function spots(floor) {
 const ORDER = { 광: 0, 열: 1, 띠: 2, 피: 3 };
 function layout(v, still) {
   const shown = new Set(); let where = 'floor'; spots(v.floor);
-  const use = (c, x, y, w, z) => { shown.add(c); cards[c].classList.toggle('still', !!still); put(c, x, y, w, z); cards[c].classList.remove('hid'); cards[c].dataset.where = where; };
+  const use = (c, x, y, w, z) => { shown.add(c); cards[c].classList.toggle('still', !!still); put(c, x, y, w, z); cards[c].classList.remove('hid'); cards[c].dataset.where = where; cards[c].dataset.tag = where === 'hand' ? E.fresh(v, c) : ''; };
   const by = {};
   for (const c of v.floor) { const m = E.mon(c), k = by[m] = (by[m] ?? -1) + 1, [x, y] = cell(spot[m]); use(c, x + k * G.fw * .3 - G.fw * .12, y + k * 3, G.fw, 10 + k); }
   where = 'hand'; v.p[v.me].hand.forEach((c, i, a) => { // 두 줄
@@ -261,7 +261,15 @@ dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('close', () => { if (!locked) { locked = true; if (running) return; if (queued) render(queued); else ask(); } });
 const stick = r => { r.classList.add('stick'); return r; }; // 내용이 길어 넘쳐도 늘 보이는 단추 줄
 const row = (...b) => { const r = el('div', 'row'); r.append(...b); return r; };
-const noGlow = () => { passBtn.hidden = true; cards.forEach(b => b.classList.remove('can')); }; // 금테는 ask()가 내 차례에만 다시 두른다
+const noGlow = () => { passBtn.hidden = true; cards.forEach(b => b.classList.remove('can', 'mate')); }; // 테두리는 ask()가 내 차례에만 다시 두른다
+// 짝이 맞는 손패와 바닥 패를 달마다 다른 색으로 묶는다. 짝이 이어지는 동안은 차례가 바뀌어도 같은 색
+const RING = ['#ffd34d', '#3fc8ff', '#ff6fdc', '#8dff5a', '#ff9a2e', '#b99bff', '#ffffff', '#19e0b5'], rings = Array(8).fill(null);
+function ringUp(hand, floor) {
+  const on = [...new Set(hand.map(E.mon))].filter(m => floor.some(x => E.mon(x) === m));
+  rings.forEach((m, i) => { if (!on.includes(m)) rings[i] = null; });
+  for (const m of on) if (!rings.includes(m) && rings.includes(null)) rings[rings.indexOf(null)] = m; // shortcut: 짝이 아홉 달 넘게 맞으면 나머지는 금색, 그런 판이 잦으면 색을 늘린다
+  cards.forEach((b, c) => { const i = rings.indexOf(E.mon(c)); b.style.setProperty('--ring', RING[E.plus(c) || i < 0 ? 0 : i]); b.classList.toggle('mate', i >= 0 && floor.includes(c)); });
+}
 function send(a) { if (sent) return; sent = a; noGlow(); close(); T.act(a); setTimeout(() => { if (sent === a && !running) waitHint(); }, 1200); }
 const waitHint = () => { $('#hint').textContent = '보냈어요. 방 만든 폰의 답을 기다리는 중'; };
 const refused = () => { sent = null; if (!running) { close(); ask(); } }; // 판정하는 쪽이 받지 않으면 다시 묻는다
@@ -281,6 +289,7 @@ function ask() {
   const my = v.turn === v.me, me = v.p[v.me], opp = nm(my ? foes(v)[0] : v.turn), h = $('#hint');
   const play = my && v.phase === 'play' && !sent;
   cards.forEach((b, c) => { const on = play && me.hand.includes(c); b.tabIndex = on ? 0 : -1; b.classList.toggle('can', on && (E.plus(c) || v.floor.some(x => E.mon(x) === E.mon(c)))); });
+  ringUp(play ? me.hand : [], v.floor);
   backBtn.hidden = !(v.phase === 'end' && peek === v.game); passBtn.hidden = !(play && me.bomb); passBtn.style.cssText = `right:8px;top:${G.capY[0] - 62}px`;
   passBtn.textContent = '뒤집기만 하기 ' + me.bomb;
   h.textContent = v.phase === 'end' ? '' : my ? (play ? '패를 눌러 고르세요' : '') : v.phase === 'gostop' ? opp + ' 님이 고/스톱 고민 중' : v.phase === 'pick' ? opp + ' 님이 먹을 패를 고르는 중' : v.phase === 'kuk' ? opp + ' 님이 국진을 어디에 둘지 고르는 중' : v.phase === 'sell' ? opp + ' 님이 칠지 고르는 중' : v.phase === 'chong' ? opp + ' 님이 고르는 중' : '';
@@ -706,7 +715,7 @@ const RULES = [
   ['넷이 칠 때', ['한 판은 셋이 치고 한 사람은 쉽니다. 그 밖의 규칙은 셋이 칠 때와 같습니다', '선은 꼭 칩니다. 선 다음 사람부터 차례로 칠지 죽을지 고르고, 한 사람이 죽으면 나머지 셋이 칩니다', '앞의 두 사람이 다 치면 마지막 사람은 광을 팔고 쉽니다', '광값은 손에 든 광과 쌍피 한 장에 1점씩이고, 선이 아닌 두 사람이 각자 냅니다. 먼저 죽은 사람은 광값을 받지 않습니다', '정할 때까지 바닥 패는 보이지 않고, 쉬는 사람의 패는 더미에 섞습니다']],
   ['음성채팅', ['아래 마이크 단추를 누르면 켜지고, 다시 누르면 내 마이크만 꺼집니다. 상대 말소리는 메뉴의 "상대 소리 끄기"로 끄고, 완전히 끄려면 메뉴의 "음성채팅 끄기"', '상대도 켜야 서로 들립니다. 말소리는 서버에 저장하지 않고 폰끼리 바로 주고받습니다', '둘 다 이동통신이면 안 이어질 수 있습니다. 한쪽이 와이파이를 쓰면 나아질 수 있습니다', '마이크 감도는 저절로 맞춰집니다. 내 목소리보다 작은 옆사람 소리는 거르고, 하울링이 나면 잠깐 막습니다', '같은 자리에서 치면 한 사람만 켜는 것이 가장 깨끗합니다', '이어폰을 쓰면 게임 소리가 상대에게 덜 섞입니다']],
   ['프로그램이 대신 치기', ['셋이나 넷이 칠 방에 한 사람만 들어왔으면 빈자리를 프로그램이 칠 수 있습니다. 늦게 온 사람은 그 자리에 앉습니다', '치다가 나간 사람이 있으면 방 만든 사람이 프로그램에게 맡길 수 있고, 돌아오면 다시 직접 칩니다']],
-  ['그 밖에', ['폭탄을 던진 뒤 두 번은 패를 내지 않고 뒤집기만 할 수 있습니다', '첫 판은 선을 무작위로 정하고, 다음부터 이긴 사람이 선']],
+  ['그 밖에', ['내 차례에는 짝이 맞는 손패와 바닥 패에 같은 색 테두리가 둘립니다. 달이 다르면 색이 다릅니다', '내 손패의 빨간 "생출"은 같은 월이 바닥에도 먹은 패에도 아직 한 장도 안 나온 패, 회색 "죽은"은 같은 월 나머지가 모두 먹혔거나 내 손에 있어 버려도 상대가 못 먹는 패입니다', '폭탄을 던진 뒤 두 번은 패를 내지 않고 뒤집기만 할 수 있습니다', '첫 판은 선을 무작위로 정하고, 다음부터 이긴 사람이 선']],
   ['방마다 고르는 룰', ['방을 만들 때나 메뉴의 "판돈까지 새로 시작"에서 기본이나 세이클럽 룰을 고르고, "룰 하나씩 넣고 빼기"에서 아래 룰을 따로 바꿉니다', ...E.OPTS.map(o => `${o[1]} (${o[2] ? o[3] ? '기본과 세이클럽 모두 넣음' : '기본에만 넣음' : o[3] ? '세이클럽에만 넣음' : '둘 다 뺌'}): ${o[4]}`)]],
 ];
 function rules() {

@@ -9,6 +9,10 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
       const look = () => {
         const vis = [...document.querySelectorAll('.card:not(.hid)')], mine = document.querySelector('#barMe').classList.contains('on');
         for (const c of document.querySelectorAll('.card.can')) { seen++; const mate = vis.some(x => x !== c && mon(x) === mon(c) && x.dataset.where === 'floor'); const why = !mine ? '내 차례가 아님' : c.dataset.where !== 'hand' ? '손패가 아님' : !mate ? '바닥에 짝이 없음' : ''; if (why) bad[why] = [(bad[why] || [0])[0] + 1, c.dataset.c]; }
+        // 묶인 패끼리는 같은 색, 다른 달끼리는 다른 색. 바닥의 테두리에는 늘 내 손패 짝이 있다
+        const wrong = (w, c) => { bad[w] = [(bad[w] || [0])[0] + 1, c.dataset.c]; }, ring = {}, by = {}, lit = [...document.querySelectorAll('.card.can,.card.mate')].filter(c => +c.dataset.c < 48);
+        for (const c of lit) { const k = c.style.getPropertyValue('--ring'), m = mon(c); if ((ring[m] ||= k) !== k) wrong('같은 달인데 다른 색', c); if ((by[k] ??= m) !== m) wrong('다른 달인데 같은 색', c); window.most = Math.max(window.most || 0, Object.keys(by).length); if (c.classList.contains('mate') && !lit.some(x => x.classList.contains('can') && mon(x) === m)) wrong('손패에 짝이 없는 바닥 테두리', c); }
+        for (const c of vis) { if (c.dataset.tag && c.dataset.where !== 'hand') wrong('손패가 아닌데 생출·죽은', c); if (c.dataset.where === 'hand' && c.dataset.tag === '생출' && c.classList.contains('can')) wrong('생출인데 바닥에 짝', c); }
         requestAnimationFrame(look); }; look();
     });
     for (const t = Date.now() + 35000; Date.now() < t;) {
@@ -17,7 +21,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
       else if (d.at) { await p.mouse.move(...d.at); await p.mouse.down(); await wait(20); await p.mouse.up(); } else if (d.pass) await p.click('#passBtn', { timeout: 500 }).catch(() => {});
       await wait(60);
     }
-    return p.evaluate(() => ({ seen, bad }));
+    return p.evaluate(() => ({ seen, bad, most }));
   };
   { // 소리가 멈추면 아무 데나 누를 때 되살아난다. 켜져 있다면서 시계가 멈춘 것도 새로 만든다
     const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기'); await p.waitForFunction(() => Sound.ac && Sound.ac.state === 'running');
@@ -41,5 +45,5 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     const p = await open('나', url); await p.fill('input', '나'); await p.click('text=혼자 연습하기'); await p.waitForSelector('.card[tabindex="0"]', { timeout: 30000 });
     const line = () => p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle + ' ' + document.activeElement.className); await p.keyboard.press('a'); await p.focus('.card[tabindex="0"]'); A.match(await line(), /^none card/); await p.keyboard.press('Tab'); A.match(await line(), /^solid card/); await p.mouse.click(5, 300); A.ok(!(await p.evaluate(() => document.documentElement.classList.contains('keys')))); await p.context().close();
   }
-  const r = await Promise.all([0, 1, 2].map(run)); console.log(JSON.stringify(r)); A(r.every(x => x.seen > 10)); A.deepEqual(r.map(x => x.bad), [{}, {}, {}], '금테가 잘못 남음'); A.deepEqual(errs, []); console.log('금테 통과'); process.exit(0);
+  const r = await Promise.all([0, 1, 2].map(run)); console.log(JSON.stringify(r)); A(r.every(x => x.seen > 10 && x.most > 1)); A.deepEqual(r.map(x => x.bad), [{}, {}, {}], '금테가 잘못 남음'); A.deepEqual(errs, []); console.log('금테 통과'); process.exit(0);
 })().catch(e => { console.error(e.message); process.exit(1); });

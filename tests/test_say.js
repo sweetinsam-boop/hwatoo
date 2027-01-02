@@ -32,6 +32,9 @@ const N = +process.argv[2] || 6000, got = {};
   t = see({ cap: [4, 12, 1, 5, 9] }); A.equal(t.score, 3); A(t.one, '고도리면 8점'); t = see({ cap: [0, 8] }); A(t.list.includes('광 2장, 한 장 더 먹으면 +3점') && t.list.includes('내 광이 없어 광박 위험'));
   A(!see({ cap: [0, 8] }, [], [28]).list.some(x => /광박/.test(x))); t = see({ cap: [2, 3, 6, 7, 10, 11, 14, 15], go: 1, goAt: 9, shake: 1 }, [], [18]); A.equal(t.need, 10); A.deepEqual(t.list, ['1고를 부른 상태', '피 8장 (10장부터 점수)', '흔들기·폭탄 1번 (2배)', '내 피가 1장이라 피박 위험']);
 }
+// 손패의 생출과 죽은 패
+{ const v = E.view(blank({ floor: [4], p: [{ hand: [0, 1, 5, 8, 12, 13, 16, 48], cap: [9, 10] }, { hand: [2], cap: [11, 14, 15, 17, 18] }] }), 0);
+  A.deepEqual(v.p[0].hand.map(c => E.fresh(v, c)), ['생출', '생출', '', '죽은', '죽은', '죽은', '', '']); }
 // 고도리와 단을 모은 장수: 다른 사람이 한 장이라도 먹으면 끊긴 것
 { const see = (a, b) => E.sets(blank({ p: [{ cap: a }, { cap: b }] }), 0).map(s => [s.name, s.have, s.cut]);
   A.deepEqual(see([4, 12, 1, 21, 33, 37], [13]), [['홍단', 1, false], ['청단', 3, false], ['고도리', 2, false]]); A.deepEqual(see([4, 12, 1], [29, 5]), [['고도리', 2, true]]); A.deepEqual(see([0, 2], []), []); }
