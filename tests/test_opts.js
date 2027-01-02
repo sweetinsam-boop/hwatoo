@@ -20,5 +20,13 @@ const A = require('assert'), rig = require('./rig.js');
   for (const p of [X, Y]) { await p.waitForFunction(() => said.includes('첫뻑'), null, { timeout: 15000 }); A((await p.evaluate(() => said)).some(t => /첫뻑 700원/.test(t))); }
   await rig.wait(1200); A.deepEqual((await st()).money, [10700, 9300]); for (const p of [X, Y]) A((await p.textContent('#barMe')).includes(p === X ? '10,700' : '9,300')); await shot(Y, '첫뻑');
   await Y.click('#menuBtn'); await Y.click('text=규칙 보기'); A((await Y.textContent('.rules')).includes('기본 룰 (첫뻑 돈 넣음, 세 번 뻑 뺌)')); await shot(Y, '지금-룰');
+  // 치던 방에서 룰만 바꾸기: 거절하면 그대로, 동의하면 다음 판부터
+  await Y.click('#dlg >> text="닫기"'); await Y.click('#menuBtn'); await Y.click('text="룰 바꾸기"'); A(await Y.isHidden('.stakes >> text=각자 판돈')); await Y.click('.seg >> text="세이클럽 룰"'); await Y.click('.opts summary'); await Y.locator('.opts input[name=mission]').uncheck(); await shot(Y, '룰-바꾸기'); await Y.click('#dlg >> text="바꾸기"');
+  await X.waitForSelector('text=룰을 바꿀까요?', { timeout: 15000 }); A((await X.textContent('#dlg')).includes('세이클럽 룰 (미션 뺌)')); await shot(X, '룰-묻기'); await X.click('text="그대로 치기"'); await Y.waitForSelector('text=지금 룰 그대로 치자고 했어요'); await Y.click('#dlg >> text="닫기"'); A(!(await st()).next);
+  await Y.click('#menuBtn'); await Y.click('text="룰 바꾸기"'); await Y.click('.seg >> text="세이클럽 룰"'); await Y.click('#dlg >> text="바꾸기"'); await X.click('text="좋아요"', { timeout: 15000 });
+  for (const p of [X, Y]) await p.waitForSelector('.toast >> text=다음 판부터 이렇게 칩니다. 세이클럽 룰', { timeout: 15000 }); await shot(Y, '룰-정해짐'); let s = await st(); A(!s.rule.say && s.next.say && s.phase !== 'end'); const game = s.game;
+  await X.evaluate(() => { const k = 'matgo:room:' + location.hash.slice(1), r = JSON.parse(localStorage[k]); Object.assign(r.st, { phase: 'end', first: 0, res: { w: -1 }, v: 9000, ev: [], evBase: 9000, money: [10700, 9300], over: false }); localStorage[k] = JSON.stringify(r); }); await X.reload();
+  for (const p of [X, Y]) { await p.waitForSelector('#dlg >> text="룰 바꾸기"', { timeout: 15000 }); await shot(p, '결과-룰-바꾸기-' + (p === X ? 1 : 2)); await p.locator('#dlg button.red').first().click(); }
+  for (const p of [X, Y]) await p.waitForSelector('.toast >> text=이번 판부터 이렇게 칩니다. 세이클럽 룰', { timeout: 15000 }); s = await st(); A(s.rule.say && !s.next && s.game === game + 1); A.equal(s.money[0] + s.money[1], 20000); A.notEqual(s.money[0], 10000); for (const p of [X, Y]) A(await p.isVisible('#goal'), '미션 줄이 생김');
   A.deepEqual(errs, []); console.log('룰 고르기 통과'); process.exit(0);
 })().catch(e => { console.error(e.message); process.exit(1); });
