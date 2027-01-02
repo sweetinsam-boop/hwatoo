@@ -35,10 +35,10 @@ A(E.act(s, 0, { t: 'play', card: 1 })); A.equal(s.p[0].cap.length, 5);
 s = blank({ p: [{ hand: [2, 20] }, { hand: [9], cap: [6] }], floor: [0, 1, 30], deck: [3] });
 A(E.act(s, 0, { t: 'play', card: 2 })); A.equal(s.phase, 'pick'); A(!E.act(s, 0, { t: 'pick', card: 30 })); A(E.act(s, 0, { t: 'pick', card: 0 }));
 A.deepEqual(said(s), ['따닥']); A.equal(s.p[0].cap.length, 5);
-// 싹쓸이, 마지막 장에는 피를 뺏지 않음
+// 싹쓸이. 마지막 장으로 바닥이 비는 것은 싹쓸이가 아님
 for (const [extra, n] of [[[20], 5], [[], 4]]) {
   s = blank({ p: [{ hand: [2, ...extra] }, { hand: [9], cap: [6] }], floor: [3, 15], deck: [14] });
-  A(E.act(s, 0, { t: 'play', card: 2 })); A.deepEqual(said(s), ['싹쓸이']); A.equal(s.p[0].cap.length, n);
+  A(E.act(s, 0, { t: 'play', card: 2 })); A.deepEqual(said(s), n === 5 ? ['싹쓸이'] : []); A.equal(s.p[0].cap.length, n);
 }
 // 폭탄: 네 장 먹고 피 한 장, 두 번 뒤집기만 가능
 s = blank({ p: [{ hand: [0, 1, 2, 20] }, { hand: [9, 10], cap: [6] }], floor: [3, 30], deck: [45, 15, 16] });
