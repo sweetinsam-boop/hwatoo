@@ -12,7 +12,8 @@ const A = require('assert'), rig = require('./rig.js');
       const used = [...s.floor, ...s.p.flatMap(p => [...p.hand, ...p.cap])]; s.deck = [...Array(48).keys()].filter(c => !used.includes(c)); localStorage[k] = JSON.stringify(r);
     }, [who, kuk]);
     await X.reload(); const p = [X, Y][who], btn = `#dlg button:text-is("${key}")`; await p.waitForSelector(btn, { timeout: 15000 }); await shot(p, `고스톱-${who}-${key}-${kuk}`);
-    const st = () => X.evaluate(() => JSON.parse(localStorage['matgo:room:' + location.hash.slice(1)]).st); 
+    const st = () => X.evaluate(() => JSON.parse(localStorage['matgo:room:' + location.hash.slice(1)]).st);
+    for (const q of [X, Y]) await q.evaluate(() => { window.said = []; Sound.say = t => said.push(t); });
     if (trouble === '거절') { // 판정하는 폰이 한 번 거절해도(두 폰의 판이 다를 때) 버튼이 죽지 않고 다시 물어야 한다
       await X.evaluate(() => { const act = Engine.act; Engine.act = () => { Engine.act = act; return false; }; }); await p.click(btn); await rig.wait(1500); A(await p.isVisible(btn), '거절된 뒤 다시 물음');
     }
@@ -21,6 +22,7 @@ const A = require('assert'), rig = require('./rig.js');
       A(!(await p.isVisible(btn)), '듣지 않는 버튼이 보임'); A((await p.textContent('#hint')).includes('기다리는')); await shot(p, '고스톱-끊김'); await p.evaluate(() => heal()); await rig.wait(2500);
     } else await p.click(btn);
     await rig.wait(2500); const s = await st();
+    if (key === '고') for (const q of [X, Y]) A((await q.evaluate(() => said)).includes('투고!'), '2고는 투고로 말함');
     console.log(who ? '손님' : '방장', key, kuk ? '국진' : '', trouble || '', s.phase, s.p[who].go); A(key === '고' ? s.p[who].go === 2 && s.turn === 1 - who : s.phase === 'end'); await X.context().close(); await Y.context().close();
   };
   // 나가기: 메뉴에서 나가 첫 화면으로 가고, 방장은 "이어서 치기"로, 손님은 링크로 돌아온다
