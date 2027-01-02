@@ -8,7 +8,7 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     for (const p of P) await p.waitForSelector('#start', { state: 'hidden', timeout: 20000 });
     const st = () => X.evaluate(() => JSON.parse(localStorage['matgo:room:' + location.hash.slice(1)]).st), s0 = await st(); A(s0.rule.say && s0.rule.debt);
     const screen = p => p.evaluate(() => ({ cards: [...document.querySelectorAll('.card:not(.hid)')].map(c => c.dataset.where + c.dataset.c).sort().join(), money: [...document.querySelectorAll('.bar:not([hidden]) .sc small')].map(x => x.textContent).sort().join(), deck: document.querySelector('#deckN').textContent, goal: !document.querySelector('#goal.on') ? '' : document.querySelector('#goal').textContent, open: document.querySelector('#dlg').open && !!document.querySelector('#dlg #menu, #dlg .sw') }));
-    const want = (s, me) => ({ cards: [...s.floor.map(c => 'floor' + c), ...s.p[me].hand.map(c => 'hand' + c), ...s.p.flatMap(P => P.cap.map(c => 'cap' + c))].sort().join(), money: s.money.map(x => x.toLocaleString('ko-KR') + '원').sort().join(), deck: String(s.deck.length || '') });
+    const want = (s, me) => ({ cards: [...s.floor.map(c => 'floor' + c), ...s.p[me].hand.map(c => 'hand' + c), ...s.p.flatMap(P => P.cap.map(c => 'cap' + c))].sort().join(), money: s.money.filter((_, i) => i !== s.out).map(x => x.toLocaleString('ko-KR') + '원').sort().join(), deck: String(s.deck.length || '') });
     const agree = async () => { // 잠시 두면 모두 같은 판을 보고 있어야 한다
       for (const p of P) await p.evaluate(() => { const d = document.querySelector('#dlg'), b = [...d.querySelectorAll('button')].find(x => /^(닫기|취소|계속 치기|다른 패 고르기)$/.test(x.textContent)); if (d.open && b) b.click(); });
       let bad; for (let k = 0; k < 60; k++) { const s = await st(), now = await Promise.all(P.map(screen)); bad = P.map((_, i) => i).filter(i => { const w = want(s, i); return Object.keys(w).some(x => w[x] !== now[i][x]) || !now[i].goal.includes(s.mission ? s.mission.name : '') || !s.mission !== !now[i].goal; }); if (!bad.length && (await st()).v === s.v) return s; await wait(250); }
@@ -28,6 +28,6 @@ const A = require('assert'), rig = require('./rig.js'), { wait } = rig;
     }
     await agree(); A.equal((await st()).money.reduce((a, b) => a + b), names.length * s0.rule.stake); log.push([names.length + '명', '한 일 ' + n, '판 ' + games, JSON.stringify(seen)].join(' ')); A(games, '끝난 판이 없음');
   };
-  const r = await Promise.allSettled([play(['가', '나'], '', 75), play(['다', '라', '마'], '셋이 고스톱', 75), play(['바', '사'], '', 75)]); console.log(log.join('\n'));
+  const r = await Promise.allSettled([play(['가', '나'], '', 75), play(['다', '라', '마'], '셋이 고스톱', 75), play(['바', '사', '아', '자'], '넷이 고스톱', 75)]); console.log(log.join('\n'));
   for (const x of r) if (x.reason) throw x.reason; A.deepEqual(errs.filter(e => !/requestfailed|\.webp|\.woff2|\?t=/.test(e)), []); console.log('험한 대국 통과'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

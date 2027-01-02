@@ -27,7 +27,10 @@ const moveBtn = el('button', '', '국진을 쌍피로'); moveBtn.id = 'moveBtn';
 const goal = el('div'); goal.id = 'goal'; goal.hidden = true; board.before(goal);
 let V = null, G = {}, spot = {}; // V: 지금 그려진 판, G: 크기, spot: 월 -> 바닥 칸
 // 자리: 0은 나, 1은 내 다음 차례, 2는 그다음. 위쪽에 다른 사람들이 차례대로 쌓인다
-const slot = (v, i) => (i - v.me + v.p.length) % v.p.length;
+// 넷이 칠 때 쉬는 사람은 자리가 없고(-1), 그 사람 화면에는 다음 사람이 아래에 앉는다
+const resting = v => v.out !== undefined && v.out === v.me;
+const slot = (v, i) => { const n = v.p.length, base = resting(v) ? v.me + 1 : v.me; return v.p.map((_, j) => (base + j) % n).filter(j => j !== v.out).indexOf(i); };
+const restEl = el('div'); restEl.id = 'rest'; board.append(restEl);
 const aims = v => !!v && E.has(v.rule, 'mission'); // 미션이 있는 룰이면 판 위에 미션 줄을 둔다
 function measure() {
   const three = V && V.p.length > 2; $('#barOpp2').hidden = !three; goal.hidden = !aims(V);
@@ -63,12 +66,14 @@ function layout(v, still) {
     use(c, x0 + j * step, G.handY + (two ? row : G.rows > 1 ? .5 : 0) * (G.hh + 4), G.hw, 30 + i);
   });
   let mv = false; where = 'cap';
-  cnts.forEach((a, k) => a.forEach(n => { n.hidden = k >= v.p.length; })); [setBox, capBtn].forEach(a => a.forEach((b, k) => { b.hidden = k >= v.p.length; }));
+  cnts.forEach((a, k) => a.forEach(n => { n.hidden = true; }));
+  for (const b of [...setBox, ...capBtn]) b.hidden = true;
   for (let who = 0; who < v.p.length; who++) {
-    const side = slot(v, who), cap = v.p[who].cap, g = [[], [], [], []], y = G.capY[side], ch = G.capH[side], cw = ch / RATIO;
+    const side = slot(v, who); if (side < 0 || side > 2) continue;
+    const cap = v.p[who].cap, g = [[], [], [], []], y = G.capY[side], ch = G.capH[side], cw = ch / RATIO;
     for (const c of cap) g[c === E.KUKJIN && v.p[who].kuk ? 3 : ORDER[E.CARD[c].k]].push(c);
     const cb = capBtn[side]; cb.hidden = !cap.length; cb.style.cssText = `top:${y - 8}px;height:${ch + 16}px`; cb.setAttribute('aria-label', `${who === v.me ? '내가' : nm(who) + ' 님이'} 먹은 패 펼쳐 보기`);
-    const has = E.sets(v, who), box = setBox[side]; box.style.cssText = side ? `top:${y}px` : `top:${y}px;height:${ch}px`;
+    const has = E.sets(v, who), box = setBox[side]; box.hidden = false; box.style.cssText = side ? `top:${y}px` : `top:${y}px;height:${ch}px`;
     box.replaceChildren(...has.map(t => el('span', t.have > 2 ? 'done' : t.cut ? 'cut' : t.have > 1 ? 'near' : '', `${t.name} ${t.have > 2 ? (t.name === '고도리' ? 5 : 3) + '점' : t.cut ? '끊김' : t.have + '/3'}`)));
     const room = G.W - 16 - 18 - (has.length ? 76 : 0), full = g.map(a => a.length ? cw + (a.length - 1) * cw * .5 : 0), sum = full.reduce((a, b) => a + b, 0), fix = g.filter(a => a.length).length * cw;
     const k = sum > room ? (room - fix) / (sum - fix) : 1; let x = 8;
@@ -77,7 +82,7 @@ function layout(v, still) {
       const n = cnts[side][i], pi = i === 3 ? a.reduce((s, c) => s + (c === E.KUKJIN ? 2 : E.CARD[c].n), 0) : a.length;
       n.hidden = !a.length; n.textContent = ['광', '열', '띠', '피'][i] + ' ' + pi; n.classList.toggle('hot', pi >= [3, 5, 5, 10][i]);
       n.style.transform = `translate(${x}px,${side ? y + ch - 6 : y - 11}px)`;
-      if (i === 1 && !side && E.canMove(v.p[who]) && v.phase !== 'end') { mv = true; moveBtn.style.transform = `translate(${x}px,${y - 54}px)`; }
+      if (i === 1 && who === v.me && E.canMove(v.p[who]) && v.phase !== 'end') { mv = true; moveBtn.style.transform = `translate(${x}px,${y - 54}px)`; }
       if (a.length) x += cw + (a.length - 1) * cw * .5 * k + 6;
     });
   }
@@ -87,6 +92,8 @@ function layout(v, still) {
   piles.forEach((p, i) => { p.hidden = v.deck <= i * 7; p.style.cssText = `width:${G.fw}px;height:${G.fh}px;transform:translate(${dx - i * 2}px,${dy - i * 2}px);z-index:${50 + i}`; });
   const dn = $('#deckN'); dn.textContent = v.deck || ''; dn.style.cssText = `width:${G.fw}px;transform:translate(${dx - 4}px,${dy + G.fh / 2 - 12}px)`;
   $('#hint').style.top = G.capY[0] - 34 + 'px';
+  restEl.className = resting(v) ? 'me' : ''; restEl.style.top = (resting(v) ? G.handY + 12 : G.capY[0] - 32) + 'px';
+  restEl.textContent = v.out === undefined ? '' : resting(v) ? `이번 판은 쉬면서 구경해요. 내 돈 ${won(v.money[v.me])}` : '쉼 ' + nm(v.out);
   const m = v.mission;
   const own = m ? m.cards.map(c => v.p.findIndex(P => P.cap.includes(c))) : [], who = [...new Set(own.filter(i => i >= 0))], lost = who.length > 1;
   if (!goal.hidden) { // 판 위 줄에 늘 보이는 미션: 모을 패, 누가 몇 장 모았는지
@@ -100,13 +107,14 @@ function layout(v, still) {
 function bars(v) {
   voiceBtn.hidden = !net || T.who.filter(x => x !== 'bot').length < 2;
   for (let i = 0; i < v.p.length; i++) {
-    const k = slot(v, i), b = $(['#barMe', '#barOpp', '#barOpp2'][k]), P = v.p[i], s = E.score(P).total, sc = b.querySelector('.sc'), tg = b.querySelector('.tags');
+    const k = slot(v, i); if (k < 0 || k > 2) continue;
+    const b = $(['#barMe', '#barOpp', '#barOpp2'][k]), P = v.p[i], s = E.score(P).total, sc = b.querySelector('.sc'), tg = b.querySelector('.tags');
     b.querySelector('.nm').textContent = T.names[i] || (i === v.me ? '나' : '상대');
     b.classList.toggle('on', v.turn === i && v.phase !== 'end');
     sc.replaceChildren(s + '점 ', el('small', '', won(v.money[i])));
-    tg.replaceChildren(...[P.go && P.go + '고', P.shake && '흔듦 ' + P.shake, v.carry > 1 && i === v.me && '이번 판 x' + v.carry, k && { on: '음성', mute: '음성 끔' }[Voice.state(T.who[i])]].filter(Boolean).map(t => el('span', '', t)));
-    if (!k) continue;
-    const n = P.hand, bk = b.querySelector('.backs');
+    tg.replaceChildren(...[P.go && P.go + '고', P.shake && '흔듦 ' + P.shake, v.carry > 1 && !k && '이번 판 x' + v.carry, i !== v.me && { on: '음성', mute: '음성 끔' }[Voice.state(T.who[i])]].filter(Boolean).map(t => el('span', '', t)));
+    if (!k) b.classList.toggle('watch', i !== v.me);
+    const n = i === v.me ? 0 : P.hand, bk = b.querySelector('.backs');
     while (bk.children.length > n) bk.lastChild.remove(); while (bk.children.length < n) bk.append(el('i'));
   }
 }
@@ -182,7 +190,7 @@ function redo(v, e) {
   else if (e.e === 'tip') v.money = v.money.map((m, i) => m + e.pay[i]);
 }
 async function showEvent(v, e) {
-  const mine = e.p === v.me, hand = mine ? null : { x: innerWidth / 2 - 15, y: slot(v, e.p) === 2 ? G.y + G.capY[2] - 34 : G.y - 30, k: .1 };
+  const mine = e.p === v.me, hand = mine ? null : { x: innerWidth / 2 - 15, y: [innerHeight - 60, G.y - 30, G.y + G.capY[2] - 34][slot(v, e.p)] ?? G.y, k: .1 };
   const pair = c => v.floor.some(x => x !== c && E.mon(x) === E.mon(c));
   if (e.e === 'deal') { S.play('deal'); await sleep(420); return; }
   if (e.e === 'play' || e.e === 'bonus') {
@@ -208,7 +216,13 @@ async function showEvent(v, e) {
     for (const n of made().filter(n => !had.includes(n))) { S.play('set'); S.buzz([20, 40, 60]); FX.rays(...center()); FX.petals(...center(), 40, E.mon(e.cards[0]), 620); await shout(n + '!', n, 'gold'); } // 족보를 채운 순간
     return;
   }
-  if (e.e === 'steal') { redo(v, e); layout(v); S.play('steal'); await sleep(300); return FX.take(...mid(e.card)); }
+  if (e.e === 'steal') { // 누구 피를 걷어 가는지 크게 보여 준다
+    const from = rect(e.card), q = e.q ?? 1 - e.p; cards[e.card].classList.add('hid'); S.play('steal');
+    await bigShow(e.card, from); caption(`${q === v.me ? '내' : nm(q) + ' 님'} 피를 ${mine ? '내가' : nm(e.p) + ' 님이'} 가져감`, e.why); await sleep(750);
+    redo(v, e); layout(v, true); cards[e.card].classList.add('hid'); await anim(fly, [{ transform: tf(BIG()) }, { transform: tf(rect(e.card)) }], { duration: 240, easing: 'ease-in' });
+    cards[e.card].classList.remove('hid'); bigHide(); S.play('take', 1); FX.take(...mid(e.card)); return sleep(120);
+  }
+  if (e.e === 'dry') { const h = $('#hint'); h.textContent = e.why + ': ' + (e.end ? '마지막 패라 피를 걷지 않아요' : '걷어 올 피가 없어요'); await sleep(1300); h.textContent = ''; return; }
   if (e.e === 'kuk') { redo(v, e); layout(v); S.play('take', 2); FX.petals(...center(), 50, 9, 560); return shout('국진은 쌍피!', '국진은 쌍피!', 'gold'); }
   if (e.e === 'say') {
     S.play(e.t === '뻑' ? 'bad' : 'good'); const [fx, look] = { 뻑: ['mud', 'dark'], 쪽: ['hearts', 'pink'], 따닥: ['bolt', 'ice'], 자뻑: ['rays', 'gold'], 싹쓸이: ['sweep', 'gold'] }[e.t] || ['rays', 'gold'];
@@ -218,6 +232,11 @@ async function showEvent(v, e) {
   if (e.e === 'reveal') {
     S.play('shake'); const d = el('div', 'show'); d.append(...e.cards.map(c => Object.assign(new Image(), { src: src(c), alt: name(c) })));
     S.say(e.t); open([el('h2', 'red', e.t + '!'), d, el('p', '', (T.names[e.p] || '상대') + ', ' + name(e.cards[0]) + ' ' + e.cards.length + '장')]); d.classList.add('wag'); FX.petals(...center(), 46, E.mon(e.cards[0]), 620); if (e.t === '총통') FX.works(); await sleep(1700); return close();
+  }
+  if (e.e === 'stay') { S.play('tick'); return; }
+  if (e.e === 'rest') {
+    const d = el('div', 'show'), who = mine ? '나는' : nm(e.p) + ' 님은'; d.append(...e.cards.map(c => Object.assign(new Image(), { src: src(c), alt: name(c) + ' ' + kind(c) }))); S.play(e.pay ? 'steal' : 'flip'); if (e.pay) S.say('광 팔기');
+    open([el('p', 'ttl', e.sell ? '광 팔기' : '죽기'), d, el('p', '', !e.sell ? `${who} 이번 판을 쉽니다.` : e.cards.length ? `${who} ${e.cards.length}장을 팔고 쉽니다. ${e.from.map(f => `${f.p === v.me ? '나' : nm(f.p)} ${won(f.pay)}`).join(', ')}씩 냅니다.` : `${who} 팔 패가 없어 그냥 쉽니다.`)]); await sleep(e.cards.length ? 2400 : 1400); return close();
   }
   if (e.e === 'mission') {
     redo(v, e); layout(v); S.play('good'); const d = el('div', 'show'); d.append(...e.m.cards.map(c => Object.assign(new Image(), { src: src(c), alt: name(c) })));
@@ -287,7 +306,7 @@ function ask() {
   ringUp(play ? me.hand : [], v.floor);
   backBtn.hidden = !(v.phase === 'end' && peek === v.game); passBtn.hidden = !(play && me.bomb); passBtn.style.cssText = `right:8px;top:${G.capY[0] - 62}px`;
   passBtn.textContent = '뒤집기만 하기 ' + me.bomb;
-  h.textContent = v.phase === 'end' ? '' : my ? (play ? '패를 눌러 고르세요' : '') : v.phase === 'gostop' ? opp + ' 님이 고/스톱 고민 중' : v.phase === 'pick' ? opp + ' 님이 먹을 패를 고르는 중' : v.phase === 'kuk' ? opp + ' 님이 국진을 어디에 둘지 고르는 중' : v.phase === 'chong' ? opp + ' 님이 고르는 중' : '';
+  h.textContent = v.phase === 'end' ? '' : my ? (play ? '패를 눌러 고르세요' : '') : v.phase === 'gostop' ? opp + ' 님이 고/스톱 고민 중' : v.phase === 'pick' ? opp + ' 님이 먹을 패를 고르는 중' : v.phase === 'kuk' ? opp + ' 님이 국진을 어디에 둘지 고르는 중' : v.phase === 'sell' ? opp + ' 님이 칠지 고르는 중' : v.phase === 'chong' ? opp + ' 님이 고르는 중' : '';
   if (play && !askedTurn) { askedTurn = true; S.play('turn'); S.buzz(20); clearTimeout(nudge); nudge = setTimeout(() => { if (V === v && !sent && !document.hidden) { S.play('turn'); S.buzz([20, 80, 20]); h.textContent = '내 차례예요. 패를 눌러 고르세요'; } }, 20000); } if (!my) askedTurn = false;
   if (menuSoon) { menuSoon = false; $('#menuBtn').classList.remove('wait'); if (v.phase !== 'end' && v.reset == null) return $('#menuBtn').onclick(); } // 패가 움직이는 동안 누른 메뉴
   if (sent) return waitHint(); // 답을 기다리는 동안 듣지 않는 버튼을 보이지 않는다
@@ -300,6 +319,10 @@ function ask() {
     const two = el('div', 'two'), tips = E.advise(v, nm); S.play('ask');
     two.append(...tips.map(({ c, list, pick }) => { const b = el('button', pick ? 'pick' : ''); b.append(Object.assign(new Image(), { src: src(c), alt: name(c) }), el('span', '', kind(c)), ...(pick ? [el('b', '', '추천')] : []), ...list.map(t => el('small', '', t))); b.onclick = () => { S.play('lift'); send({ t: 'pick', card: c }); }; return b; }));
     open([el('p', '', '어느 패를 먹을까요?' + (tips.some(t => t.pick) ? '' : ' 어느 쪽이든 비슷해요.')), two]);
+  } else if (v.phase === 'sell' && my) {
+    const late = (v.me + 2) % v.p.length === v.lead, end = (v.lead + v.p.length - 1) % v.p.length; S.play('ask');
+    open([el('p', 'ttl', '이번 판 칠까요?'), el('p', '', `선은 ${nm(v.lead)} 님. ` + (late ? `내가 치면 ${nm(end)} 님이 광을 팔고 쉽니다.` : `나와 다음 사람이 다 치면 ${nm(end)} 님이 광을 팔고 쉽니다.`) + ' 죽으면 돈을 내지도 받지도 않습니다.'),
+      row(button('치기', 'red', () => send({ t: 'stay' })), button('죽기', '', () => send({ t: 'die' })))], true);
   } else if (v.phase === 'chong' && my) {
     const four = me.hand.filter(c => me.hand.filter(x => E.mon(x) === E.mon(c)).length === 4).slice(0, 4), d = el('div', 'show'), win = E.SEATS[v.p.length].win; d.append(...four.map(c => Object.assign(new Image(), { src: src(c), alt: name(c) }))); S.play('ask');
     open([el('h2', 'red', '총통'), d, el('p', '', '같은 월 네 장이 들어왔어요. 바로 이기거나, 이어서 치며 흔들고 폭탄까지 노릴 수 있어요.'),
@@ -310,7 +333,7 @@ function ask() {
       row(button(`쌍피로 (${b}점)`, 'red', () => send({ t: 'kuk', pi: true })), button(`열끗으로 (${a}점)`, '', () => send({ t: 'kuk' })))], true);
   } else if (v.phase === 'gostop' && my) {
     const pi = E.canMove(me) && E.tally(me.cap, true).total; S.play('ask');
-    open([...foes(v).sort((a, b) => slot(v, a) - slot(v, b)).map(i => foeBox(v, i)), myBox(v), el('p', 'ttl', `지금 스톱하면 ${won(E.settle(v, v.me).each.reduce((a, e) => a + (v.rule.debt ? e.points * v.rule.per : Math.min(e.points * v.rule.per, v.money[e.p])), 0))}`), el('p', '', me.go + 1 >= 3 ? `고를 부르면 ${me.go + 1}고, 이기면 점수가 ${2 ** (me.go - 1)}배` : '고를 부르면 이겼을 때 1점 더. 대신 지면 고박으로 ' + (v.p.length > 2 ? '다른 사람 몫까지 냅니다' : '2배')),
+    open([...foes(v).filter(i => i !== v.out).sort((a, b) => slot(v, a) - slot(v, b)).map(i => foeBox(v, i)), myBox(v), el('p', 'ttl', `지금 스톱하면 ${won(E.settle(v, v.me).each.reduce((a, e) => a + (v.rule.debt ? e.points * v.rule.per : Math.min(e.points * v.rule.per, v.money[e.p])), 0))}`), el('p', '', me.go + 1 >= 3 ? `고를 부르면 ${me.go + 1}고, 이기면 점수가 ${2 ** (me.go - 1)}배` : '고를 부르면 이겼을 때 1점 더. 대신 지면 고박으로 ' + (v.p.length > 2 ? '다른 사람 몫까지 냅니다' : '2배')),
       stick(row(button('고', 'red big', () => send({ t: 'go' })), button('스톱', 'big', () => send({ t: 'stop' })))), ...(pi >= E.SEATS[v.p.length].win && pi > me.goAt ? [row(button(`국진을 쌍피로 넘기기 (${pi}점)`, 'line', () => send({ t: 'kuk', pi: true })))] : [])], true);
   } else if (v.phase === 'end' && peek !== v.game) result(v);
 }
@@ -357,10 +380,10 @@ let nudge = 0, askedTurn = false, sounded = 0, peek = 0; // peek: 결과를 접�
 const backBtn = el('button', '', '결과 보기'); backBtn.id = 'backBtn'; backBtn.hidden = true; board.append(backBtn); backBtn.onclick = () => { peek = 0; backBtn.hidden = true; ask(); };
 function result(v) {
   const r = v.res, win = r.w === v.me, three = v.p.length > 2, opp = nm(foes(v)[0]), kids = [], broke = v.over ? v.p.map((_, i) => i).filter(i => !v.money[i]) : [];
-  const title = r.w < 0 ? '나가리' : broke.includes(v.me) ? '판돈 소진' : win ? (v.over && !three ? '다 땄다!' : '이겼다!') : '졌다';
-  const first = sounded !== v.game, steps = [], out = el('p', 'count'); if (first) { sounded = v.game; S.play(r.w < 0 ? 'bad' : win ? 'win' : 'lose'); if (win) S.buzz([40, 60, 120]); if (v.over) S.say(title.replace('!', '')); }
-  kids.push(el('h2', win ? 'red' : '', title));
-  if (r.w < 0) v.over || kids.push(el('p', '', `승부가 나지 않았어요. 다음 판 점수는 ${v.carry}배입니다.`));
+  const title = r.w < 0 ? '나가리' : resting(v) && !broke.includes(v.me) ? '쉰 판' : broke.includes(v.me) ? '판돈 소진' : win ? (v.over && !three ? '다 땄다!' : '이겼다!') : '졌다';
+  const first = sounded !== v.game, steps = [], out = el('p', 'count'); if (first) { sounded = v.game; S.play(r.w < 0 ? 'bad' : resting(v) ? 'good' : win ? 'win' : 'lose'); if (win) S.buzz([40, 60, 120]); if (v.over) S.say(title.replace('!', '')); }
+  kids.push(title === '쉰 판' ? el('p', 'ttl', title) : el('h2', win ? 'red' : '', title)); // 붓글씨 글꼴에 없는 글자
+  if (r.w < 0) kids.push(el('p', '', '승부가 나지 않았어요.' + (v.over ? '' : ` 다음 판 점수는 ${v.carry}배입니다.`)));
   else {
     const t = el('table'), tr = (a, b, c, f) => { const x = el('tr', c); x.append(el('td', '', a), el('td', '', b)); t.append(x); steps.push([x, f]); }, mul = m => tr(m[0], 'x ' + m[1], 'x', n => n * m[1]);
     kids.push(out); r.lines.forEach(l => tr(l[0], l[1] + '점', '', n => n + l[1])); r.mult.forEach(mul);
@@ -373,10 +396,11 @@ function result(v) {
       for (const e of r.each) tr(`${e.p === v.me ? '나' : nm(e.p)}: ` + (safe && !e.gobak ? '고박 덕에 안 냄' : [e.points + '점', ...e.mult.map(m => m[0]), e.gobak && '고박(대신 냄)', e.pay < e.owed && '남은 돈만큼만'].filter(Boolean).join(', ')), (e.pay ? '-' : '') + won(e.pay), e.gobak || e.pay < e.owed ? 'x' : '');
     }
     kids.push(t);
-    const o = el('table', 'others'); o.append(...v.p.map((P, i) => i).filter(i => i !== r.w).map(i => { // 진 사람들은 몇 점까지 모았는지
+    const o = el('table', 'others'); o.append(...v.p.map((P, i) => i).filter(i => i !== r.w && i !== v.out).map(i => { // 진 사람들은 몇 점까지 모았는지
       const s = E.score(v.p[i]), x = el('tr'), c = el('td', '', (i === v.me ? '나' : nm(i)) + ' '); c.append(el('small', '', s.parts.map(p => p[0] + ' ' + p[1]).join(', ') || `광 ${s.gwang}, 열끗 ${s.yeol}, 피 ${s.pi}장`)); x.append(c, el('td', '', s.total + '점')); steps.push([x]); return x; }));
     kids.push(el('p', 'sub', '진 쪽 점수'), o);
   }
+  if (v.sale && v.sale.pay) kids.push(el('p', '', `광값: ${v.sale.p === v.me ? '내가' : nm(v.sale.p) + ' 님이'} ${won(v.sale.pay)} 받음`));
   const them = broke.filter(i => i !== v.me).map(i => nm(i) + ' 님'), all = (broke.includes(v.me) ? ['내'] : []).concat(them);
   kids.push(el('p', '', v.over ? `${all.join(', ')} 판돈이 다 떨어져 여기서 끝났어요.` : '남은 돈  ' + [v.me, ...foes(v)].map(i => `${i === v.me ? '나' : nm(i)} ${won(v.money[i])}`).join(', ')));
   const next = v.over ? `${won(v.rule.stake)}씩 들고 다시 시작` : '다음 판', ok = foes(v).filter(i => v.ready[i]).length, wait = (three ? foes(v).filter(i => !v.ready[i]).map(nm).join(', ') : opp) + ' 님을 기다리는 중';
@@ -457,8 +481,8 @@ async function awake() { if (!navigator.wakeLock || lock || locking || document.
 document.addEventListener('visibilitychange', awake); addEventListener('pointerup', awake);
 
 function solo(rule) {
-  const key = ['name', 'foe', 'foe2'], bots = rule.n > 2 ? [1, 2] : [1]; let st = null;
-  T.names = [myName() || '나', store.get('foe') || '연습 상대', store.get('foe2') || '연습 상대2'].slice(0, rule.n); T.named = i => store.set(key[i], T.names[i]);
+  const key = ['name', 'foe', 'foe2', 'foe3'], bots = [1, 2, 3].slice(0, (rule.n || 2) - 1); let st = null;
+  T.names = [myName() || '나', store.get('foe') || '연습 상대', store.get('foe2') || '연습 상대2', store.get('foe3') || '연습 상대3'].slice(0, rule.n); T.named = i => store.set(key[i], T.names[i]);
   const step = () => { render(E.view(st, 0)); let wait = 500;
     const go = () => { const end = st.phase === 'end', i = bots.find(i => end ? st.ready[0] && !st.ready[i] : st.turn === i);
       if (i) { if (running) return void setTimeout(go, 150); E.act(st, i, E.bot(E.view(st, i))); next(); } };
@@ -652,7 +676,7 @@ function stakes(now) {
     const l = el('label', 'sw'), s = el('span', '', t), i = Object.assign(el('input'), { type: 'checkbox', name: k }); s.append(el('small', '', o[2])); l.append(s, i);
     l.sync = () => { i.checked = E.has(last, k); }; i.onchange = () => { last.on = { ...last.on, [k]: i.checked }; if (i.checked === o[last.say ? 1 : 0]) delete last.on[k]; tell(); }; l.sync(); return l;
   })); kind.append(el('span', '', '규칙'), seg(['기본', '세이클럽 룰'], last.say ? 1 : 0, i => { last.say = !!i; last.on = {}; [...list.children].forEach(l => l.sync && l.sync()); tell(); })); tell(); two.after(kind, about, list, end);
-  if (!now) d.prepend(seg(['둘이 맞고', '셋이 고스톱'], (last.n || 2) - 2, i => { last.n = i + 2; d.draw(); })); return d;
+  if (!now) d.prepend(seg(['둘이 맞고', '셋이 고스톱', '넷이 고스톱'], (last.n || 2) - 2, i => { last.n = i + 2; d.draw(); })); return d;
 }
 const startMsg = t => { body.replaceChildren(el('p', '', t)); };
 const linkOf = id => location.href.split('#')[0] + '#' + id;
@@ -661,7 +685,7 @@ function waiting(room) {
   const url = linkOf(room.id), msg = el('p', 'err', ''), copy = async () => { try { await navigator.clipboard.writeText(url); msg.textContent = '링크를 복사했어요. 카톡에 붙여 넣으세요.'; } catch { msg.textContent = '아래 링크를 길게 눌러 복사하세요.'; } };
   room.guests ||= room.guest ? [{ pid: room.guest, name: room.gname || '상대' }] : []; // 둘만 치던 때 만든 방
   if (room.st && !room.st.money) Object.assign(room.st, { rule: E.RULE, money: [E.RULE.stake, E.RULE.stake], over: false }); // 판돈이 없던 때 만든 방
-  const n = room.rule ? room.rule.n || 2 : 2, who = el('p', '', room.st ? room.guests.map(g => g.name).join(', ') + ' 님이 링크를 다시 열면 이어집니다.' : n > 2 ? '이 링크를 두 사람에게 보내세요. 셋이 모이면 패를 돌립니다. 한 사람만 들어와도 남은 자리는 프로그램이 칠 수 있습니다.' : '이 링크를 보내세요. 상대가 열면 바로 패를 돌립니다.');
+  const n = room.rule ? room.rule.n || 2 : 2, who = el('p', '', room.st ? room.guests.map(g => g.name).join(', ') + ' 님이 링크를 다시 열면 이어집니다.' : n > 2 ? `이 링크를 ${n > 3 ? '세' : '두'} 사람에게 보내세요. ${n > 3 ? '넷이' : '셋이'} 모이면 패를 돌립니다. 한 사람만 들어와도 남은 자리는 프로그램이 칠 수 있습니다.` : '이 링크를 보내세요. 상대가 열면 바로 패를 돌립니다.');
   room.rule ||= E.RULE;
   body.replaceChildren(who,
     button('초대 링크 보내기', 'red', async () => { S.unlock(); if (navigator.share) { try { return await navigator.share({ title: '맞고 한 판 치자', url }); } catch (e) { if (e.name === 'AbortError') return; } } copy(); }),
@@ -673,7 +697,7 @@ function home() {
   history.replaceState(null, '', location.pathname + location.search);
   const f = field(), k = stakes(), last = store.get('last'), old = last && store.get('room:' + last);
   const mk = button('둘이 칠 방 만들기', 'red', () => { S.unlock(); const rule = k.val(); if (!rule) return; const room = { id: code(16), pid: code(12), name: f.val() || '방장', guests: [], st: null, rule }; store.set('room:' + room.id, room); waiting(room); });
-  k.onpick = n => { mk.textContent = n > 2 ? '셋이 칠 방 만들기' : '둘이 칠 방 만들기'; $('h1').textContent = n > 2 ? '고스톱' : '맞고 한 판'; }; k.draw();
+  k.onpick = n => { mk.textContent = ['둘이', '셋이', '넷이'][n - 2] + ' 칠 방 만들기'; $('h1').textContent = n > 2 ? '고스톱' : '맞고 한 판'; }; k.draw();
   body.replaceChildren(f, k, mk);
   if (old && old.st) body.append(button(`${old.guests ? old.guests.map(g => g.name).join(', ') : old.gname || '상대'} 님과 이어서 치기`, '', () => { S.unlock(); f.val(); waiting(store.get('room:' + last)); }));
   const sat = store.get('in'); if (sat && store.get('guest:' + sat.id)) body.append(button(`${sat.name} 님 방으로 돌아가기`, '', () => { S.unlock(); f.val(); sessionStorage.seat = sat.id; location.hash = sat.id; }));
@@ -697,16 +721,17 @@ function sw(text, k) { const l = el('label', 'sw', text), i = Object.assign(el('
 // 입력하는 대로 바로 바뀐다. 비우면 쓰던 이름을 그대로 둔다
 function rename(text, i) { const l = nameBox(text, T.names[i]); l.box.oninput = () => { const n = l.box.value.trim(); if (!n) return; T.names[i] = n; bars(V); T.named(i); }; return l; }
 let menuSoon = false;
-$('#menuBtn').onclick = () => { if (!V || dlg.open && !running) return; if (running) { menuSoon = true; $('#menuBtn').classList.add('wait'); return; } open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(i > 1 ? '연습 상대2 이름' : '연습 상대 이름', i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), volume('효과음 크기', S), ...(net ? [volume('상대 목소리 크기', Voice), voiceState()] : []), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('게임 나가기', 'line', leave), button('닫기', 'red', close))], true, false); };
+$('#menuBtn').onclick = () => { if (!V || dlg.open && !running) return; if (running) { menuSoon = true; $('#menuBtn').classList.add('wait'); return; } open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(`연습 상대${i > 1 ? i : ''} 이름`, i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), volume('효과음 크기', S), ...(net ? [volume('상대 목소리 크기', Voice), voiceState()] : []), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('게임 나가기', 'line', leave), button('닫기', 'red', close))], true, false); };
 const RULES = [
   ['점수가 나는 법', ['광 3장 3점(비광이 끼면 2점), 4장 4점, 5장 15점', '고도리(2월 · 4월 · 8월의 새) 5점', '홍단, 청단, 초단 각 3점. 누가 몇 장 모았는지 먹은 패 오른쪽에 나옵니다(빨강은 한 장 남음, 금색은 완성, 줄 그은 것은 다른 사람이 한 장을 먹어 끊김)', '먹은 패를 누르면 종류별로 펼쳐 보여 줍니다. 상대 것도 됩니다', '열끗 5장, 띠 5장, 피 10장부터 1점이고 한 장 늘 때마다 1점씩', '9월 국진은 열끗인데 쌍피로 넘길 수 있음. 먹을 때 묻고, 나중에 "국진을 쌍피로"를 눌러도 됨. 넘기면 되돌릴 수 없고 상대가 피로 뺏어 갈 수 있음']],
   ['고와 스톱', ['7점이 되면 고나 스톱을 고릅니다', '고 한 번에 1점씩 더하고, 3고부터 2배, 4배, 8배', '고를 부른 뒤 점수가 더 나야 다시 고르거나 멈출 수 있습니다', '고를 때 지금 스톱하면 받을 돈, 내 패와 상대가 먹은 패, 상대 점수와 위협을 함께 보여 줍니다. 상대 손패는 보이지 않으니 먹은 패와 내 손패로만 따진 것입니다']],
   ['판돈', ['방을 만들 때 각자 판돈과 1점당 금액을 직접 적습니다', '이긴 점수만큼 돈이 오가고, 한쪽 돈이 다 떨어지면 거기서 끝납니다', '메뉴의 "판돈까지 새로 시작"으로 언제든 판돈을 새로 정하고 처음부터 칠 수 있습니다(모두 동의해야 합니다)', '모자라면 남은 돈까지만 냅니다', '"마이너스로 계속"을 고르면 돈이 떨어져도 끝나지 않고 빚으로 남습니다. 파산한 뒤에도 모두 동의하면 마이너스로 이어 칠 수 있습니다', '게임 안에서만 쓰는 돈입니다']],
   ['피를 한 장 뺏는 경우', ['쪽: 낸 패를 뒤집은 패로 바로 먹음', '따닥: 같은 월 네 장을 한 번에 먹음', '싹쓸이: 바닥을 모두 비움', '폭탄: 손의 세 장과 바닥 한 장을 한꺼번에', '상대가 싼 뻑을 먹음(자기가 싼 것은 자뻑, 두 장)', '손에 든 마지막 패로는 쪽, 따닥을 해도 뺏지 않고, 그때부터는 뒤집기만 남았어도 바닥이 빈 것을 싹쓸이로 치지 않습니다']],
   ['2배가 되는 경우', ['흔들기, 폭탄: 한 번마다 2배', '피박: 이긴 쪽이 피로 점수를 냈고 진 쪽 피가 7장 이하', '광박: 이긴 쪽이 광으로 점수를 냈고 진 쪽에 광이 없음', '멍따: 열끗 7장 이상', '고박: 고를 부른 사람이 짐', '나가리 다음 판']],
-  ['셋이 칠 때', ['7장씩 들고 바닥에 6장을 깝니다. 3점부터 날 수 있습니다', '진 두 사람이 각자 냅니다. 피박(피 5장 이하)과 광박은 걸린 사람만 2배', '고박: 고를 부르고 지면 2배가 아니라 다른 사람 몫까지 혼자 냅니다', '쪽, 따닥, 싹쓸이, 폭탄, 뻑 먹기는 두 사람에게서 한 장씩(자뻑은 두 장씩) 뺏습니다', '한 사람이라도 돈이 떨어지면 끝납니다', '광팔이와 독박은 없습니다']],
+  ['셋이 칠 때', ['7장씩 들고 바닥에 6장을 깝니다. 3점부터 날 수 있습니다', '진 두 사람이 각자 냅니다. 피박(피 5장 이하)과 광박은 걸린 사람만 2배', '고박: 고를 부르고 지면 2배가 아니라 다른 사람 몫까지 혼자 냅니다', '쪽, 따닥, 싹쓸이, 폭탄, 뻑 먹기는 두 사람에게서 한 장씩(자뻑은 두 장씩) 뺏습니다', '한 사람이라도 돈이 떨어지면 끝납니다', '독박은 없습니다']],
+  ['넷이 칠 때', ['한 판은 셋이 치고 한 사람은 쉽니다. 그 밖의 규칙은 셋이 칠 때와 같습니다', '선은 꼭 칩니다. 선 다음 사람부터 차례로 칠지 죽을지 고르고, 한 사람이 죽으면 나머지 셋이 칩니다', '앞의 두 사람이 다 치면 마지막 사람은 광을 팔고 쉽니다', '광값은 손에 든 광과 쌍피 한 장에 1점씩이고, 선이 아닌 두 사람이 각자 냅니다. 먼저 죽은 사람은 광값을 받지 않습니다', '정할 때까지 바닥 패는 보이지 않고, 쉬는 사람의 패는 더미에 섞습니다']],
   ['음성채팅', ['아래 마이크 단추를 누르면 켜지고, 다시 누르면 내 마이크만 꺼집니다. 상대 말소리는 메뉴의 "상대 소리 끄기"로 끄고, 완전히 끄려면 메뉴의 "음성채팅 끄기"', '상대도 켜야 서로 들립니다. 말소리는 서버에 저장하지 않고 폰끼리 바로 주고받습니다', '둘 다 이동통신이면 안 이어질 수 있습니다. 한쪽이 와이파이를 쓰면 나아질 수 있습니다', '마이크 감도는 저절로 맞춰집니다. 내 목소리보다 작은 옆사람 소리는 거르고, 하울링이 나면 잠깐 막습니다', '같은 자리에서 치면 한 사람만 켜는 것이 가장 깨끗합니다', '이어폰을 쓰면 게임 소리가 상대에게 덜 섞입니다']],
-  ['프로그램이 대신 치기', ['셋이 칠 방에 한 사람만 들어왔으면 빈자리를 프로그램이 칠 수 있습니다. 늦게 온 사람은 그 자리에 앉습니다', '치다가 나간 사람이 있으면 방 만든 사람이 프로그램에게 맡길 수 있고, 돌아오면 다시 직접 칩니다']],
+  ['프로그램이 대신 치기', ['셋이나 넷이 칠 방에 한 사람만 들어왔으면 빈자리를 프로그램이 칠 수 있습니다. 늦게 온 사람은 그 자리에 앉습니다', '치다가 나간 사람이 있으면 방 만든 사람이 프로그램에게 맡길 수 있고, 돌아오면 다시 직접 칩니다']],
   ['그 밖에', ['먹을 패를 고를 때 나오는 "추천"은 먹은 패만 보고 점수, 모으는 족보, 상대 막기를 어림으로 따진 것입니다. 손패와 더미는 보지 않습니다', '내 차례에는 짝이 맞는 손패와 바닥 패에 같은 색 테두리가 둘립니다. 달이 다르면 색이 다릅니다', '내 손패의 빨간 "초출"은 같은 월이 바닥에도 먹은 패에도 아직 한 장도 안 나온 패, 회색 "죽은"은 같은 월 나머지가 모두 먹혔거나 내 손에 있어 버려도 상대가 못 먹는 패입니다', '폭탄을 던진 뒤 두 번은 패를 내지 않고 뒤집기만 할 수 있습니다', '첫 판은 선을 무작위로 정하고, 다음부터 이긴 사람이 선']],
   ['방마다 고르는 룰', ['방을 만들 때나 메뉴의 "판돈까지 새로 시작"에서 기본이나 세이클럽 룰을 고르고, "룰 하나씩 넣고 빼기"에서 아래 룰을 따로 바꿉니다', ...E.OPTS.map(o => `${o[1]} (${o[2] ? o[3] ? '기본과 세이클럽 모두 넣음' : '기본에만 넣음' : o[3] ? '세이클럽에만 넣음' : '둘 다 뺌'}): ${o[4]}`)]],
 ];

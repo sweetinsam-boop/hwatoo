@@ -57,7 +57,7 @@ A.deepEqual(tips(pp({}, 1, 0)), []); A.deepEqual(tips(pp({ first: false }, 0, 0)
   const s = E.deal(null, rule); A(E.act(s, 0, { t: 'reset', rule: { stake: 5000, per: 100, say: false, on: { first: true, mission: 'x', nope: true } } })); A(E.act(s, 1, { t: 'reset' })); A.deepEqual(s.rule.on, { first: true }); A(E.has(s.rule, 'first') && !E.has(s.rule, 'mission'));
 }
 const mix = () => Object.fromEntries(E.OPTS.filter(() => Math.random() < .5).map(o => [o[0], Math.random() < .5])); // 아무렇게나 섞어도 끝까지 쳐지는지
-for (const n of [2, 3]) for (const say of [true, false]) for (const on of [{}, { bonus: true, plus: true }, mix(), mix()]) {
+for (const n of [2, 3, 4]) for (const say of [true, false]) for (const on of [{}, { bonus: true, plus: true }, mix(), mix()]) {
   let st = E.deal(null, { stake: 1e6, per: 100, n, debt: true, say, on }); const plusOn = E.has(st.rule, 'bonus');
   for (let g = 0; g < N; g++) {
     for (let k = 0; st.phase !== 'end'; k++) {
