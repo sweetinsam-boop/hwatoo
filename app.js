@@ -21,6 +21,7 @@ const board = $('#board'), fly = $('#fly'), cards = E.CARD.map(d => {
 const piles = [0, 1, 2].map(() => { const p = el('div', 'pile'); board.append(p); return p; });
 const cnts = [0, 1, 2].map(() => ['광', '열', '띠', '피'].map(() => { const c = el('span', 'cnt'); board.append(c); return c; }));
 const setBox = [0, 1, 2].map(() => { const d = el('div', 'sets'); board.append(d); return d; }); // 자리마다 고도리와 단을 모은 장수
+const capBtn = [0, 1, 2].map(k => { const b = el('button', 'capBtn'); b.hidden = true; b.onpointerdown = e => e.stopPropagation(); b.onclick = () => showCap(V.p.findIndex((_, i) => slot(V, i) === k)); board.append(b); return b; }); // 먹은 패를 누르면 펼쳐 보여 준다
 const passBtn = el('button', '', '뒤집기만 하기'); passBtn.id = 'passBtn'; passBtn.hidden = true; board.append(passBtn);
 const moveBtn = el('button', '', '국진을 쌍피로'); moveBtn.id = 'moveBtn'; moveBtn.hidden = true; board.append(moveBtn);
 const goal = el('div'); goal.id = 'goal'; board.append(goal);
@@ -61,10 +62,11 @@ function layout(v, still) {
     use(c, x0 + j * step, G.handY + (two ? row : G.rows > 1 ? .5 : 0) * (G.hh + 4), G.hw, 30 + i);
   });
   let mv = false; where = 'cap';
-  cnts.forEach((a, k) => a.forEach(n => { n.hidden = k >= v.p.length; })); setBox.forEach((b, k) => { b.hidden = k >= v.p.length; });
+  cnts.forEach((a, k) => a.forEach(n => { n.hidden = k >= v.p.length; })); [setBox, capBtn].forEach(a => a.forEach((b, k) => { b.hidden = k >= v.p.length; }));
   for (let who = 0; who < v.p.length; who++) {
     const side = slot(v, who), cap = v.p[who].cap, g = [[], [], [], []], y = G.capY[side], ch = G.capH[side], cw = ch / RATIO;
     for (const c of cap) g[c === E.KUKJIN && v.p[who].kuk ? 3 : ORDER[E.CARD[c].k]].push(c);
+    const cb = capBtn[side]; cb.hidden = !cap.length; cb.style.cssText = `top:${y - 8}px;height:${ch + 16}px`; cb.setAttribute('aria-label', `${who === v.me ? '내가' : nm(who) + ' 님이'} 먹은 패 펼쳐 보기`);
     const has = E.sets(v, who), box = setBox[side]; box.style.cssText = side ? `top:${y}px` : `top:${y}px;height:${ch}px`;
     box.replaceChildren(...has.map(t => el('span', t.have > 2 ? 'done' : t.cut ? 'cut' : t.have > 1 ? 'near' : '', `${t.name} ${t.have > 2 ? (t.name === '고도리' ? 5 : 3) + '점' : t.cut ? '끊김' : t.have + '/3'}`)));
     const room = G.W - 16 - 18 - (has.length ? 76 : 0), full = g.map(a => a.length ? cw + (a.length - 1) * cw * .5 : 0), sum = full.reduce((a, b) => a + b, 0), fix = g.filter(a => a.length).length * cw;
@@ -294,6 +296,14 @@ function strip(P, hand) { // 먹은 패를 종류별로 작게 늘어놓는다. 
   g.forEach((a, i) => { if (!a.length && hand) return; const s = el('span', 'grp'), t = el('span', 'pics'); t.append(...a.sort((x, y) => x - y).map(c => Object.assign(new Image(), { src: src(c), alt: name(c) })));
     s.append(t, el('small', '', (hand ? '손패' : ['광', '열', '띠', '피'][i]) + ' ' + (i === 3 ? a.reduce((n, c) => n + (c === E.KUKJIN ? 2 : E.CARD[c].n), 0) : a.length))); d.append(s); });
   return d;
+}
+function showCap(i) { // 먹은 패를 겹치지 않게 펼친다. 아무 데나 누르면 닫힌다
+  const P = V.p[i], s = E.score(P), d = el('div', 'spread'), g = [[], [], [], []]; if (dlg.open || !P.cap.length) return; S.unlock(); S.play('lift');
+  for (const c of P.cap) g[c === E.KUKJIN && P.kuk ? 3 : ORDER[E.CARD[c].k]].push(c);
+  d.append(el('p', 'ttl', `${i === V.me ? '내가' : nm(i) + ' 님이'} 먹은 패 · ${s.total}점`)); if (s.parts.length) d.append(el('p', '', s.parts.map(p => p[0] + ' ' + p[1]).join(' · ')));
+  g.forEach((a, k) => { if (!a.length) return; const w = el('div', 'fan4'); w.append(...a.sort((x, y) => x - y).map(c => Object.assign(new Image(), { src: src(c), alt: name(c) })));
+    d.append(el('h3', '', ['광', '열끗', '띠', '피'][k] + ' ' + (k === 3 ? s.pi : a.length) + '장'), w); });
+  d.onclick = close; open([d, stick(row(button('닫기', 'red', close)))], false, false);
 }
 function foeBox(v, i) { // 고/스톱을 고를 때 상대의 점수와 위협
   const t = E.threat(v, i), d = el('div', 'foe' + (t.one ? ' hot' : '')), h = el('b'); h.append(nm(i) + ' ', el('em', '', t.score + '점'), ` · 손패 ${v.p[i].hand}장`);
@@ -658,7 +668,7 @@ function rename(text, i) { const l = nameBox(text, T.names[i]); l.box.oninput = 
 let menuSoon = false;
 $('#menuBtn').onclick = () => { if (!V || dlg.open && !running) return; if (running) { menuSoon = true; $('#menuBtn').classList.add('wait'); return; } open([rename('내 이름', V.me), ...(net ? [] : foes(V).map(i => rename(i > 1 ? '연습 상대2 이름' : '연습 상대 이름', i))), sw('효과음과 진동', 'on'), sw('"고!", "뻑!" 말소리', 'voice'), volume('효과음 크기', S), ...(net ? [volume('상대 목소리 크기', Voice), voiceState()] : []), button('규칙 보기', '', () => rules()), button('판돈까지 새로 시작', '', resetAsk), row(button('게임 나가기', 'line', leave), button('닫기', 'red', close))], true, false); };
 const RULES = [
-  ['점수가 나는 법', ['광 3장 3점(비광이 끼면 2점), 4장 4점, 5장 15점', '고도리(2월 · 4월 · 8월의 새) 5점', '홍단, 청단, 초단 각 3점. 누가 몇 장 모았는지 먹은 패 오른쪽에 나옵니다(빨강은 한 장 남음, 금색은 완성, 줄 그은 것은 다른 사람이 한 장을 먹어 끊김)', '열끗 5장, 띠 5장, 피 10장부터 1점이고 한 장 늘 때마다 1점씩', '9월 국진은 열끗인데 쌍피로 넘길 수 있음. 먹을 때 묻고, 나중에 "국진을 쌍피로"를 눌러도 됨. 넘기면 되돌릴 수 없고 상대가 피로 뺏어 갈 수 있음']],
+  ['점수가 나는 법', ['광 3장 3점(비광이 끼면 2점), 4장 4점, 5장 15점', '고도리(2월 · 4월 · 8월의 새) 5점', '홍단, 청단, 초단 각 3점. 누가 몇 장 모았는지 먹은 패 오른쪽에 나옵니다(빨강은 한 장 남음, 금색은 완성, 줄 그은 것은 다른 사람이 한 장을 먹어 끊김)', '먹은 패를 누르면 종류별로 펼쳐 보여 줍니다. 상대 것도 됩니다', '열끗 5장, 띠 5장, 피 10장부터 1점이고 한 장 늘 때마다 1점씩', '9월 국진은 열끗인데 쌍피로 넘길 수 있음. 먹을 때 묻고, 나중에 "국진을 쌍피로"를 눌러도 됨. 넘기면 되돌릴 수 없고 상대가 피로 뺏어 갈 수 있음']],
   ['고와 스톱', ['7점이 되면 고나 스톱을 고릅니다', '고 한 번에 1점씩 더하고, 3고부터 2배, 4배, 8배', '고를 부른 뒤 점수가 더 나야 다시 고르거나 멈출 수 있습니다', '고를 때 지금 스톱하면 받을 돈, 내 패와 상대가 먹은 패, 상대 점수와 위협을 함께 보여 줍니다. 상대 손패는 보이지 않으니 먹은 패와 내 손패로만 따진 것입니다']],
   ['판돈', ['방을 만들 때 각자 판돈과 1점당 금액을 직접 적습니다', '이긴 점수만큼 돈이 오가고, 한쪽 돈이 다 떨어지면 거기서 끝납니다', '메뉴의 "판돈까지 새로 시작"으로 언제든 판돈을 새로 정하고 처음부터 칠 수 있습니다(모두 동의해야 합니다)', '모자라면 남은 돈까지만 냅니다', '"마이너스로 계속"을 고르면 돈이 떨어져도 끝나지 않고 빚으로 남습니다. 파산한 뒤에도 모두 동의하면 마이너스로 이어 칠 수 있습니다', '게임 안에서만 쓰는 돈입니다']],
   ['피를 한 장 뺏는 경우', ['쪽: 낸 패를 뒤집은 패로 바로 먹음', '따닥: 같은 월 네 장을 한 번에 먹음', '싹쓸이: 바닥을 모두 비움', '폭탄: 손의 세 장과 바닥 한 장을 한꺼번에', '상대가 싼 뻑을 먹음(자기가 싼 것은 자뻑, 두 장)', '손에 든 마지막 패로는 쪽, 따닥을 해도 뺏지 않고, 그때부터는 뒤집기만 남았어도 바닥이 빈 것을 싹쓸이로 치지 않습니다']],

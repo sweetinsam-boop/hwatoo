@@ -18,6 +18,10 @@ const A = require('assert'), rig = require('./rig.js');
     for (const t of ['고', '스톱']) { const b = await X.locator(`#dlg button:text-is("${t}")`).boundingBox(), h = await X.evaluate(() => innerHeight); A(b.y + b.height <= h, '단추가 보임'); }
     const fit = await X.evaluate(() => { const d = document.querySelector('#dlg'); return d.scrollHeight - d.clientHeight; }); if (!three) A(fit <= 0, '둘이 칠 때는 한 화면에 다 들어감 ' + fit);
     for (const p of [X, Y]) await p.evaluate(() => { window.seen = []; setInterval(() => { const c = document.querySelector('.count'); if (c && seen.at(-1) !== c.textContent) { seen.push(c.textContent); window.t0 ||= performance.now(); window.t1 = performance.now(); } }, 10); });
+    for (const [who, n] of [[0, 12], [1, 10]]) { // 먹은 패를 누르면 펼쳐지고 누르면 닫힌다(기다리는 손님의 폰에서)
+      await Y.locator('.capBtn:visible').nth(0).waitFor(); const b = await Y.evaluateHandle(w => [...document.querySelectorAll('.capBtn:not([hidden])')].find(x => x.ariaLabel.startsWith(w ? '내가' : '영한')), who); const at = await b.boundingBox();
+      await Y.mouse.click(at.x + 30, at.y + at.height / 2); await Y.waitForSelector('.spread'); A.equal(await Y.locator('.spread img').count(), n); await rig.wait(200); await shot(Y, `펼침-${who}-${three ? 3 : 2}`); await Y.click('.spread img >> nth=0'); A(!(await Y.isVisible('#dlg')), '닫힘');
+    }
     await X.click('#dlg button:text-is("스톱")'); await X.waitForSelector('.count', { timeout: 8000 }); await rig.wait(700); await shot(X, '세는-중-' + (three ? 3 : 2)); await rig.wait(4000); await shot(X, '결과-' + (three ? 3 : 2)); await shot(Y, '결과-손님-' + (three ? 3 : 2));
     const res = await X.evaluate(() => JSON.parse(localStorage['matgo:room:' + location.hash.slice(1)]).st.res);
     for (const p of [X, Y]) {
